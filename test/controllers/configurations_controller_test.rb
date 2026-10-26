@@ -65,6 +65,17 @@ class ConfigurationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Every redirect to root means "you are finished, go home", and the two
+  # platforms spell that differently. On Android `clear_all` pops back to the
+  # start destination and keeps it — the location is never visited — and from
+  # the start destination itself it is turned into no navigation at all. A
+  # signed-out launch makes /session/new the start destination, so signing in
+  # did nothing (kith-web#2). `replace_root` clears the stack and puts the new
+  # location at its root, from anywhere.
+  test "going home on Android replaces the root rather than returning to it" do
+    assert_equal "replace_root", matching_rule("android_v1", root_path)["properties"]["presentation"]
+  end
+
   private
     def configuration(name)
       get hotwire_configuration_url(name)
