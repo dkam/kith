@@ -2,7 +2,7 @@
 #
 # This is the arithmetic and nothing else: it holds no member, reads no column
 # and writes nothing. What a member's secret is, and which step they last used,
-# belong to Member — see `Member#verify_otp!`, which is the only caller that
+# belong to Member — see `Member#verify_otp`, which is the only caller that
 # gets to move the clock forward.
 #
 # No `rotp`. The whole of it is one HMAC and a truncation the RFC spells out,
