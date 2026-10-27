@@ -8,6 +8,7 @@
 # the one place either of them was written down.
 class TwoFactorsController < ApplicationController
   before_action :no_store
+  before_action :require_encryption_keys
 
   def new
     if current_member.two_factor?
@@ -71,6 +72,23 @@ class TwoFactorsController < ApplicationController
   end
 
   private
+    # `members.otp_secret` is encrypted, so turning 2FA on is the first write
+    # in Kith that needs AR_ENCRYPTION_* — and those were documented as
+    # optional right up until this page existed, because the one encrypted
+    # column was never written. Without them the write raises, so this is a
+    # reachable state on a real instance rather than a hypothetical one, and a
+    # sentence naming the variable beats a 500 naming nothing.
+    def require_encryption_keys
+      # `has_primary_key?` rather than `primary_key.present?`: the plain reader
+      # raises when the credential is missing, which is the thing being
+      # checked for.
+      return if ActiveRecord::Encryption.config.has_primary_key?
+
+      redirect_to settings_path,
+        alert: "Two-step sign-in needs encryption keys this instance hasn't been given. " \
+               "Whoever runs it needs to set AR_ENCRYPTION_PRIMARY_KEY and restart."
+    end
+
     # Held in the Rails session until a code confirms it. Not a column: a
     # half-finished setup must not be able to leave a secret on the member
     # that nothing has ever proved the app received.

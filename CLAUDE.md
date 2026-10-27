@@ -30,6 +30,11 @@ file is the living version of it: where the two disagree, this one wins, and
   identity provider must never be able to create a member, or invite-only means
   "plus whoever an IdP vouches for". See *"One password, and as many identity
   providers as you like"* in `docs/phase-two.md`.
+- **Two-factor sign-in with an authenticator app (TOTP)**, optional for
+  everybody and **required for the life log**. Any member may turn it on from
+  their settings; nobody else is made to. The arithmetic is RFC 6238 over
+  Ruby's own OpenSSL in `Totp` — no `rotp` — and `ErrorReport`'s sibling rule
+  applies: see *"The second factor"* below.
 - Active Storage with `rails_storage_proxy` route resolution and
   `image_processing` (vips). Disk service in dev, S3-compatible in prod via env.
 - Minitest, fixtures, system tests with headless Chrome. **No RSpec, no
@@ -47,6 +52,10 @@ Beyond the Rails defaults, only:
 - `json` pinned to `~> 2.7` — Ruby 4.0 ships json 3.x as a default gem, and its
   `JSON.parse` arity change breaks `ActiveSupport::JSON.decode`, which every
   signed cookie goes through. Remove the pin when Rails supports json 3.
+- `rqrcode` — the QR code on the two-factor setup page (approved 2026-10-27).
+  Pulls in `rqrcode_core` and `chunky_png`, both pure Ruby. It draws the SVG
+  here, which is the point: the provisioning URI *is* the shared secret, so it
+  must not be the `src` of an image nor travel to anybody else's renderer.
 - `sentry-rails` — optional error reporting (approved 2026-09-16). Inert unless
   `SENTRY_DSN` is set; what may leave is `ErrorReport`'s decision. See
   *"Error reporting"* below.
@@ -252,6 +261,12 @@ Integer primary keys. Don't reach for UUIDs.
   where they read from (nullable: the instance's clock until they say).
   `trim_radius_m`, `trim_bearing_deg` and `trim_offset_m` are how their rides
   are trimmed when shared; the last two are random, set once and read-only.
+  `otp_secret` (encrypted), `otp_enabled_at` and `otp_last_step` are the
+  second factor — columns rather than rows because a member holds one
+  authenticator, and 2FA is a condition on the one credential there is rather
+  than a credential beside it. `two_factor?` is `otp_enabled_at.present?`, and
+  there is deliberately no boolean next to the timestamp: two facts that can
+  disagree is how "enabled, with no secret" happens.
 - **`posts`** — `belongs_to :actor`; `title` (optional), `audience` enum,
   `published_at` (**nullable: NULL is a draft**), `uri` (nullable now; will hold
   the ActivityPub id), `remote` boolean. The body is **not** a column: `has_rich_text :body` puts it in
@@ -286,6 +301,12 @@ Integer primary keys. Don't reach for UUIDs.
   `external_id` (unique together; a NULL source never collides), `uri`, and
   `data` JSON for the kind's own facts. The emitted record, as against the
   written one — see `docs/phase-two.md`, *The shape*.
+- **`recovery_codes`** — `member_id`, `digest`, `used_at`. Ten per member, made
+  at setup and shown exactly once. Sixteen base32 characters, stored as a plain
+  SHA-256 digest: at eighty bits nobody chose there is no dictionary for
+  bcrypt's cost to be slowing down, and ten are checked on every attempt.
+  Spent rather than deleted, so "three left" is a question the table answers.
+  Making new ones replaces every old one.
 
 ### Deviations from the original brief, and why
 
@@ -536,6 +557,58 @@ with a green suite either side of it.
 
 ---
 
+## The second factor
+
+Optional for everybody, **required for the life log**, and never imposed on
+anyone else. `Member#two_factor?` is the only question anything asks about it.
+
+`Totp` is the arithmetic and nothing else — RFC 6238 over Ruby's own OpenSSL,
+SHA-1, six digits, thirty-second steps, one step of drift either side, with
+`Totp::Base32` for the few lines RFC 4648 needs that Ruby's standard library
+does not have. It reads no column and writes nothing. `TotpTest` checks it
+against the *published* vectors rather than against its own output, because an
+implementation that agrees only with itself hands out codes no authenticator
+app recognises and looks perfectly correct doing it.
+
+**A code is spent once.** `verify` returns the *step* a correct code belonged
+to, the caller stores it in `otp_last_step`, and a code at or before that step
+is refused — so six digits read over a shoulder, or replayed from a form post,
+are worth nothing the second time inside the thirty seconds they are otherwise
+valid for. Confirming setup counts as a use, which is why
+`enable_two_factor!` takes the confirming step and stores it.
+
+**The pending step is not a session, and this is the whole point.** A correct
+password from a member with 2FA on creates **no** `Session`. It leaves a
+`generates_token_for :two_factor` token in the Rails session — five minutes, in
+the encrypted cookie, nothing in the database — and
+`TwoFactorSessionsController` is the only thing that reads it.
+`require_authentication` looks at `cookies.signed[:session_id]` and nothing
+else, so no page can open halfway through signing in. The token is keyed on the
+password salt, the way Rails keys its own password-reset token, which buys a
+rule for free: a password reset drops a pending token in flight, and a reset
+ends with every session destroyed, so "forgot password" is not a way around the
+second factor for whoever holds the mailbox.
+
+**Recovery is ten codes, and then the console.** They are shown exactly once,
+rendered straight from the POST that made them so they never ride in a flash, a
+cookie or a URL. Beyond them, `Member.disable_two_factor!` from the console —
+deliberately not a self-service flow, because a "recover my account" path an
+attacker can reach is a second door into what the first one was locked for.
+
+**The QR code is the secret.** It is drawn here by `rqrcode` and inlined as
+SVG, never an `<img src>`: the provisioning URI carries the shared secret, and
+a URL ends up in access logs, `Referer` headers and a browser's history. That
+is the media rule about blob URLs wearing a different coat. Every response from
+`TwoFactorsController` is `Cache-Control: no-store` for the same reason, and
+because the recovery codes are on one of them.
+
+**Turning it off needs the password *and* a current code** — both, not either.
+The password alone would let anybody at an unlocked browser take the second
+factor off; a code alone would let them do it with a phone they had already
+taken.
+
+---
+
 ## How to work
 
 - Small commits, clear messages, one concern each.
@@ -583,6 +656,9 @@ bin/build              # build + push the image, and tag the release
 
 # forgotten password — from bin/rails console, or bin/rails runner
 Member.reset_password!("alice@example.com")   # => the new password; also signs them out
+
+# lost the phone *and* the ten recovery codes. Also signs them out everywhere.
+Member.disable_two_factor!("alice@example.com")   # or "@alice"
 ```
 
 ### Deploying
@@ -616,6 +692,18 @@ cookies are set without `secure` and a form POST can 422 on the CSRF origin
 check. `/up` is excluded from the https redirect *and* from the host check,
 because the health check is the container asking itself over http, by a name no
 certificate covers.
+
+**`AR_ENCRYPTION_*` stopped being optional on 2026-10-27.** Until two-factor
+sign-in landed, exactly one column was encrypted — `LocalActor#private_key` —
+and nothing ever wrote it, so an instance with those three variables unset
+booted and ran perfectly. `members.otp_secret` is encrypted and *is* written,
+the moment any member turns 2FA on. With the keys unset that write raises, so
+set all three before anybody reaches that page. `compose.yml` says so too.
+
+**The server must run NTP.** A TOTP code is derived from the clock, and Kith
+allows one thirty-second step of drift either side. A server a couple of
+minutes out rejects every correct code every member types, and the symptom is
+"nobody can sign in" with nothing wrong in the logs.
 
 `ProductionTest` boots a real production process to assert all of it, the way
 `ErrorReportingTest` does. This is configuration the suite never otherwise
@@ -790,6 +878,30 @@ above, and `docs/phase-two.md` for what is designed but not yet built.
   makes the paragraphs itself, escaping as it goes. Kith stores HTML because
   the editor produces HTML; nothing is gained by letting a JSON-RPC caller
   choose the markup that gets stored.
+- **Name every two-factor field `otp_…`** — `otp_code`, `otp_recovery_code`.
+  `:otp` is already in `config.filter_parameters`, and that prefix is the only
+  reason a second factor does not get written into the log. Call one of them
+  `code` and the filtering silently stops applying.
+  `TwoFactorSessionsControllerTest` broadcasts the Rails logger into a StringIO
+  through a whole sign-in and asserts the code, the recovery code and the
+  secret are all absent — and that `[FILTERED]` is *present*, because a capture
+  that logged no parameters at all would prove nothing.
+- **The pending two-factor token is not a session.** Nothing behind
+  `require_authentication` may open on it. It is a token in the Rails session,
+  not a `Session` row, and `resume_session` has never heard of it — but the
+  check that keeps it that way is one test, which walks four guarded pages
+  holding a pending token and asserts all four bounce.
+- **A password reset must not route around the second factor.**
+  `PasswordsController#update` ends with `sessions.destroy_all`, so the next
+  sign-in still asks for a code; and the pending token is keyed on the password
+  salt, so a reset mid-flow drops a token already in flight. Both halves are
+  tested, because either one alone would look like it worked.
+- **Turbo Drive discards a 200 response to a form submission**, which is why
+  the two-factor setup and new-codes forms carry `data-turbo="false"`. They
+  *render* the recovery codes from the POST rather than redirecting, so ten
+  live codes never ride in a flash, a cookie or a URL — and with Turbo in the
+  way the submit button simply did nothing, with no error anywhere. The device
+  consent form in `docs/api-v1.md` opts out for a related reason.
 - **Lexxy's stylesheet is unlayered, and unlayered CSS beats every cascade
   layer** however specific the layered selector is. Overrides for it therefore
   sit outside `@layer components` in `app/assets/tailwind/application.css`;

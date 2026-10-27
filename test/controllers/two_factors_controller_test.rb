@@ -184,6 +184,26 @@ class TwoFactorsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", settings_two_factor_path
   end
 
+  # Reachable in the wild, not hypothetical: AR_ENCRYPTION_* were documented as
+  # optional right up until this feature, because the one encrypted column was
+  # never written. members.otp_secret *is* written, so an instance that never
+  # set them would 500 the moment a member pressed the button. One sentence
+  # naming the fix is worth more than a stack trace naming nothing.
+  test "an instance with no encryption keys says so instead of raising" do
+    sign_in_as members(:alice)
+
+    without_encryption_keys do
+      get settings_two_factor_url
+      assert_redirected_to settings_url
+      assert_match(/AR_ENCRYPTION_PRIMARY_KEY/, flash[:alert])
+
+      post settings_two_factor_url, params: { otp_code: "000000" }
+      assert_redirected_to settings_url
+    end
+
+    assert_not_predicate members(:alice).reload, :two_factor?
+  end
+
   # The secret must not be written down on the way past, either.
   test "a secret never reaches the log" do
     sign_in_as members(:alice)
@@ -201,4 +221,15 @@ class TwoFactorsControllerTest < ActionDispatch::IntegrationTest
 
     assert_not_includes log.string, secret
   end
+
+  private
+    def without_encryption_keys
+      config = ActiveRecord::Encryption.config
+      was = config.primary_key
+      config.primary_key = nil
+
+      yield
+    ensure
+      config.primary_key = was
+    end
 end
