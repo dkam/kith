@@ -70,6 +70,21 @@ Rails.application.routes.draw do
   post "mcp", to: "mcp#create", as: :mcp
   get  "mcp", to: "mcp#show"
 
+  # The life log's way in, from the Dawarich app. Answered at both prefixes for
+  # now, because the app is closed source and the only way to learn whether it
+  # keeps the path of the server URL it is given is to watch it (#7, Step 1).
+  # Once it is known, one of these goes. Anything else the app asks for under
+  # either prefix is a 404 that logs its method and path, and nothing more.
+  [ "dawarich/api/v1", "api/v1" ].each do |prefix|
+    scope prefix, module: :ingest, as: nil, defaults: { format: :json } do
+      get  "health", to: "dawarich#health", as: nil
+      get  "users/me", to: "dawarich#me", as: nil
+      post "points", to: "dawarich#create_points", as: nil
+      match "*rest", to: "dawarich#unknown", via: :all, format: false, as: nil
+    end
+  end
+  match "dawarich/*rest", to: "ingest/dawarich#unknown", via: :all, format: false, defaults: { format: :json }
+
   # The installable app. Both are rendered from app/views/pwa so the manifest
   # is built from the same tokens the stylesheet is, and both answer signed
   # out: a phone fetches them before anybody has signed in.
