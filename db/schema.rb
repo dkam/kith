@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_18_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -123,6 +123,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_18_010000) do
     t.index ["inviter_member_id"], name: "index_invites_on_inviter_member_id"
   end
 
+  create_table "location_keys", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "last_used_at"
+    t.integer "member_id", null: false
+    t.string "name", null: false
+    t.string "token_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_location_keys_on_member_id"
+    t.index ["token_digest"], name: "index_location_keys_on_token_digest", unique: true
+  end
+
   create_table "mcp_tokens", force: :cascade do |t|
     t.integer "access", default: 0, null: false
     t.datetime "created_at", null: false
@@ -202,6 +213,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_18_010000) do
   add_foreign_key "follows", "actors", column: "follower_actor_id"
   add_foreign_key "invites", "members", column: "claimed_by_member_id"
   add_foreign_key "invites", "members", column: "inviter_member_id"
+  add_foreign_key "location_keys", "members"
   add_foreign_key "mcp_tokens", "members"
   add_foreign_key "members", "actors"
   add_foreign_key "members", "members", column: "inviter_member_id"
