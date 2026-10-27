@@ -2,6 +2,13 @@ Rails.application.routes.draw do
   root "feed#show"
 
   resource :session, only: %i[ new create destroy ]
+
+  # The second step of signing in, for a member who holds an authenticator. It
+  # is not nested under the session because there is no session yet: a correct
+  # password leaves a five-minute pending token in the Rails session, and this
+  # page is the only thing that reads it.
+  get  "session/two_factor", to: "two_factor_sessions#new", as: :two_factor_session
+  post "session/two_factor", to: "two_factor_sessions#create"
   resources :passwords, param: :token, only: %i[ new create edit update ]
 
   # The first member can't be invited, so while the instance is empty the
