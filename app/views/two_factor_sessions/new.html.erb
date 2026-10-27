@@ -42,7 +42,9 @@
         <p class="hint">Spaces and capitals don't matter.</p>
       </div>
 
-      <%= form.submit "Sign in", class: "btn-quiet" %>
+      <%# Not "Sign in": there are two submits on this page, and a member
+          should be able to tell which one spends a recovery code. %>
+      <%= form.submit "Use a recovery code", class: "btn-quiet" %>
     <% end %>
 
     <p class="mt-5 text-sm text-quiet">

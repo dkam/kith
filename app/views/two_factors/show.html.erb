@@ -15,7 +15,10 @@
     isn't to hand. Making a new set replaces every code you have now.
   </p>
 
-  <%= form_with url: settings_two_factor_recovery_codes_path, class: "mt-6 max-w-sm space-y-5" do |form| %>
+  <%# data-turbo=false for the same reason as the setup form: the codes are
+      rendered from this POST, and Turbo discards a 200 form response. %>
+  <%= form_with url: settings_two_factor_recovery_codes_path, data: { turbo: false },
+        class: "mt-6 max-w-sm space-y-5" do |form| %>
     <div>
       <%= form.label :otp_code, "Code from your app", class: "label" %>
       <%= form.text_field :otp_code, required: true, autocomplete: "one-time-code",

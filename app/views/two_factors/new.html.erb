@@ -29,7 +29,13 @@
     </p>
   </div>
 
-  <%= form_with url: settings_two_factor_path, class: "max-w-sm space-y-5 border-t border-rule pt-8" do |form| %>
+  <%# data-turbo=false, deliberately. On success this POST *renders* the
+      recovery codes rather than redirecting to them, so they never ride in a
+      cookie, a flash or a URL — and Turbo Drive discards a 200 response to a
+      form submission, expecting a redirect. The same trade as the device
+      consent form in docs/api-v1.md. %>
+  <%= form_with url: settings_two_factor_path, data: { turbo: false },
+        class: "max-w-sm space-y-5 border-t border-rule pt-8" do |form| %>
     <div>
       <%= form.label :otp_code, "2. Type the code it shows", class: "label" %>
       <%= form.text_field :otp_code, required: true, autofocus: true, autocomplete: "one-time-code",
