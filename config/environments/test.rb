@@ -50,4 +50,9 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # The life log opens only to a member with two-factor sign-in, and two-factor
+  # sign-in is #8, not built yet. This lets the life log be used here meanwhile.
+  # Never in production: ProductionTest asserts that.
+  config.x.life_log_without_two_factor = true
 end

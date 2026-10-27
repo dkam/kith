@@ -90,4 +90,9 @@ Rails.application.configure do
   # The simulator and the Android emulator need none of this — they reach
   # localhost and 10.0.2.2 respectively, both of which are already allowed.
   config.hosts << ENV["DEV_HOST"] if ENV["DEV_HOST"].present?
+
+  # The life log opens only to a member with two-factor sign-in, and two-factor
+  # sign-in is #8, not built yet. This lets the life log be used here meanwhile.
+  # Never in production: ProductionTest asserts that.
+  config.x.life_log_without_two_factor = true
 end
