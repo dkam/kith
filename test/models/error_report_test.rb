@@ -145,6 +145,31 @@ class ErrorReportTest < ActiveSupport::TestCase
     assert_equal({ "page" => "2", "token" => "[FILTERED]" }, event.request.query_string)
   end
 
+  # --- The life log -----------------------------------------------------------
+
+  # A real event this time, built the way sentry-ruby builds one from a failing
+  # request, with PII off as config/initializers/sentry.rb has it. It needs a
+  # configuration, not a client, so nothing here can be sent.
+  test "an event from a life-log upload carries neither the key nor the points" do
+    key = "SentinelLocationKey00001"
+    body = { locations: [ { geometry: { type: "Point", coordinates: [ 98.765437, 12.345671 ] },
+                            properties: { timestamp: "2026-10-27T08:00:00Z", wifi: "SentinelWifi" } } ] }.to_json
+
+    [
+      [ "/dawarich/api/v1/points?api_key=#{key}", {} ],
+      [ "/api/v1/points", { "HTTP_AUTHORIZATION" => "Bearer #{key}" } ],
+      [ "/dawarich/api/v1/owntracks/points", { "HTTP_AUTHORIZATION" => ActionController::HttpAuthentication::Basic.encode_credentials("alice", key) } ]
+    ].each do |path, headers|
+      sent = JSON.generate(real_event_from("https://kith.example.com#{path}", body, headers).to_json_compatible)
+
+      refute_includes sent, key, "#{path}: the key went"
+      refute_includes sent, Base64.strict_encode64("alice:#{key}"), "#{path}: the key went, encoded"
+      [ "12.345671", "98.765437", "SentinelWifi", "2026-10-27T08:00:00Z" ].each do |sentinel|
+        refute_includes sent, sentinel, "#{path}: the body went"
+      end
+    end
+  end
+
   test "an event with no request at all is passed through, not raised on" do
     # A job that fails carries no request. This used to be where a scrubber
     # that assumed one would take the reporter down with it.
@@ -162,6 +187,17 @@ class ErrorReportTest < ActiveSupport::TestCase
     def assert_unchanged(path)
       url = "https://kith.example.com#{path}"
       assert_equal url, ErrorReport.scrub_url(url), "#{path} holds no secret and no name"
+    end
+
+    def real_event_from(url, body, headers)
+      configuration = Sentry::Configuration.new
+      configuration.send_default_pii = false
+
+      Sentry::ErrorEvent.new(configuration: configuration).tap do |event|
+        event.rack_env = Rack::MockRequest.env_for(url, method: "POST", input: body,
+          "CONTENT_TYPE" => "application/json", **headers)
+        ErrorReport.scrub(event)
+      end
     end
 
     FakeLog = Struct.new(:attributes)
