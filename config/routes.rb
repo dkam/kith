@@ -33,6 +33,16 @@ Rails.application.routes.draw do
 
   delete "settings/avatar", to: "settings#destroy_avatar", as: :settings_avatar
 
+  # Two-step sign-in, from the member's own settings. One page that either
+  # offers to turn it on or offers to turn it off, and a second route for
+  # replacing the recovery codes. Every one of them is `no-store`: the QR code
+  # is the secret, and the codes are shown exactly once.
+  get    "settings/two_factor", to: "two_factors#new", as: :settings_two_factor
+  post   "settings/two_factor", to: "two_factors#create"
+  delete "settings/two_factor", to: "two_factors#destroy"
+  post   "settings/two_factor/recovery_codes", to: "two_factors#recovery_codes",
+    as: :settings_two_factor_recovery_codes
+
   resources :posts, except: :index do
     # Publishing is its own verb: a draft goes out from its permalink as well
     # as from the editor, and neither is an edit of what it says.

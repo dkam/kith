@@ -1,0 +1,50 @@
+<% content_for :title, "Two-step sign-in" %>
+
+<h1 class="font-serif text-2xl font-semibold">Two-step sign-in</h1>
+<p class="mt-2 max-w-prose text-sm text-quiet">
+  With this on, signing in asks for a six-digit code from an app on your phone
+  as well as your password. Somebody who learns your password still can't get
+  in.
+</p>
+
+<div class="mt-8 space-y-8">
+  <div>
+    <p class="label">1. Scan this</p>
+    <%# The panel is white in both themes on purpose: see TwoFactorsHelper. %>
+    <div class="mt-2 inline-block rounded-sm border border-rule bg-white p-3">
+      <%= otp_qr_code(@provisioning_uri) %>
+    </div>
+    <p class="hint max-w-prose">
+      Any authenticator app reads it — 1Password, Bitwarden, Aegis, Google
+      Authenticator, your phone's own passwords screen.
+    </p>
+  </div>
+
+  <div>
+    <p class="label">Or type it in by hand</p>
+    <p class="mt-2 font-mono text-sm tracking-wider text-ink"><%= @secret.scan(/.{1,4}/).join(" ") %></p>
+    <p class="hint max-w-prose">
+      Some apps take a link instead:
+      <span class="break-all font-mono text-xs"><%= @provisioning_uri %></span>
+    </p>
+  </div>
+
+  <%= form_with url: settings_two_factor_path, class: "max-w-sm space-y-5 border-t border-rule pt-8" do |form| %>
+    <div>
+      <%= form.label :otp_code, "2. Type the code it shows", class: "label" %>
+      <%= form.text_field :otp_code, required: true, autofocus: true, autocomplete: "one-time-code",
+            inputmode: "numeric", maxlength: 7, class: "field font-mono tracking-widest" %>
+      <p class="hint">This is how we know the app got the secret.</p>
+    </div>
+
+    <div class="flex items-center gap-5">
+      <%= form.submit "Turn on two-step sign-in", class: "btn" %>
+      <%= link_to "Cancel", settings_path, class: "btn-plain" %>
+    </div>
+  <% end %>
+</div>
+
+<p class="mt-10 max-w-prose border-t border-rule pt-6 text-sm text-quiet">
+  Turning it on signs you out everywhere else, and gives you ten recovery codes
+  for the day the phone isn't there.
+</p>

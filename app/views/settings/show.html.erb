@@ -84,9 +84,13 @@
     </div>
   </fieldset>
 
-  <div class="flex items-center gap-5 border-t border-rule pt-6">
+  <div class="flex flex-wrap items-center gap-5 border-t border-rule pt-6">
     <%= form.submit "Save", class: "btn" %>
     <%= link_to "Change your password", new_password_path, class: "btn-plain" %>
+    <%# The label carries the state, so the page says which it is without a
+        second line of prose about it. %>
+    <%= link_to @member.two_factor? ? "Two-step sign-in is on" : "Set up two-step sign-in",
+          settings_two_factor_path, class: "btn-plain" %>
   </div>
 <% end %>
 

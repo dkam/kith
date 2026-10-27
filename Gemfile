@@ -58,6 +58,10 @@ gem "mcp", "~> 1.5"
 # extracting it — see StravaExport [https://github.com/rubyzip/rubyzip]
 gem "rubyzip", "~> 3.6"
 
+# The QR code on the two-factor setup page. Pure Ruby, and it draws the SVG
+# itself — the secret is never handed to anybody else's server to render.
+gem "rqrcode", "~> 3.1"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
