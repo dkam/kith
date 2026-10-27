@@ -19,6 +19,12 @@ Rails.application.routes.draw do
     # A member's agent endpoints. `update` is the reset button: the old token
     # stops working the moment it returns, which is the point of it.
     resources :mcp_tokens, only: %i[ create update destroy ]
+
+    # The life log, which only its member ever sees. A 404 to anyone it is not
+    # open to: see LifeLog.open_to?.
+    resource :life_log, only: :show, controller: "life_log" do
+      resources :keys, only: %i[ create destroy ], controller: "location_keys"
+    end
   end
 
   delete "settings/avatar", to: "settings#destroy_avatar", as: :settings_avatar

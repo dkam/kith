@@ -1,0 +1,17 @@
+<%# One key: what it's called and when it was last used. The key itself is
+    never shown again after it is made. %>
+<li class="py-5" id="<%= dom_id location_key %>">
+  <p class="font-sans text-sm font-medium text-ink"><%= location_key.name %></p>
+  <div class="mt-2 flex flex-wrap items-center gap-5">
+    <%= button_to "Revoke", settings_life_log_key_path(location_key), method: :delete, class: "btn-plain",
+          form: { data: { turbo_confirm: "Revoke #{location_key.name}? The app holding it stops sending." } } %>
+    <p class="font-sans text-sm text-meta">
+      Made <%= time_ago_in_words location_key.created_at %> ago ·
+      <% if location_key.last_used_at %>
+        last used <%= time_ago_in_words location_key.last_used_at %> ago
+      <% else %>
+        not used yet
+      <% end %>
+    </p>
+  </div>
+</li>

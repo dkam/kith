@@ -1,0 +1,53 @@
+<% content_for :title, "Life log" %>
+
+<h1 class="font-serif text-2xl font-semibold">Life log</h1>
+<p class="mt-2 max-w-prose text-sm text-quiet">
+  Where you've been, as your phone tells Kith. It is yours alone: nobody else
+  on this instance can see it, nothing in Kith shares it, and it is encrypted
+  where it is stored. It is kept until you delete it.
+</p>
+
+<%# The one time the key is ever on a page. Only its digest is stored. %>
+<% if (made = flash[:location_key]) %>
+  <section class="mt-8 border-l-2 border-rule pl-4" data-controller="clipboard"
+           data-clipboard-label-value="Copy" data-clipboard-copied-label-value="Copied">
+    <h2 class="label">Your new key</h2>
+    <%= text_field_tag "new_location_key", made["token"], readonly: true, "aria-label": "Your new key",
+          class: "field font-mono text-xs", data: { clipboard_target: "source" }, onfocus: "this.select()" %>
+    <p class="hint">Copy it into the app now. Kith keeps no copy it could show you again.</p>
+    <button type="button" class="btn-quiet btn-sm mt-3" data-clipboard-target="button"
+            data-action="clipboard#copy">Copy</button>
+  </section>
+<% end %>
+
+<section class="mt-12 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Apps that send it</h2>
+  <p class="mt-2 max-w-prose text-sm text-quiet">
+    Make a key for each app, and revoke the one you no longer use. An app that
+    sends nothing for <%= LocationKey::EXPIRES_AFTER.in_days.to_i %> days loses its key.
+  </p>
+  <p class="mt-2 max-w-prose text-sm text-quiet">
+    In the Dawarich app, the server is
+    <span class="font-mono text-xs text-ink"><%= root_url %>dawarich</span>
+    and the API key is the key you make here.
+  </p>
+
+  <% if @location_keys.any? %>
+    <ul class="mt-6 divide-y divide-rule border-y border-rule">
+      <%= render partial: "location_keys/location_key", collection: @location_keys %>
+    </ul>
+  <% else %>
+    <p class="mt-6 border-t border-rule pt-6 text-sm text-quiet">You haven't made one yet.</p>
+  <% end %>
+
+  <%= form_with model: @new_location_key, scope: :location_key, url: settings_life_log_keys_path, class: "mt-8 space-y-5" do |form| %>
+    <div>
+      <%= form.label :name, "Name a new key", class: "label" %>
+      <%= form.text_field :name, required: true, maxlength: LocationKey::NAME_LIMIT,
+            placeholder: "Dawarich on my phone", class: "field" %>
+      <p class="hint">So you know which is which when you come to revoke one.</p>
+    </div>
+
+    <%= form.submit "Make a key", class: "btn-quiet" %>
+  <% end %>
+</section>

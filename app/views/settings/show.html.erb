@@ -150,6 +150,18 @@
   <% end %>
 </section>
 
+<%# Only for a member the life log is open to. For anybody else it does not
+    exist, and nothing says it might. %>
+<% if LifeLog.open_to?(current_member) %>
+  <section class="mt-12 border-t border-rule pt-8">
+    <h2 class="font-serif text-xl font-semibold">Life log</h2>
+    <p class="mt-2 max-w-prose text-sm text-quiet">
+      Where you've been, sent by an app on your phone, and seen by nobody but you.
+    </p>
+    <div class="mt-4"><%= link_to "Your life log", settings_life_log_path, class: "btn-plain" %></div>
+  </section>
+<% end %>
+
 <%# On the web the masthead carries these. In the phone apps there is no
     masthead — the shell draws the navigation, and Invites and signing out are
     not tabs — so this page is the way to both. It reads as a tidy-up on the
