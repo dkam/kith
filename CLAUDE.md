@@ -15,7 +15,7 @@ file is the living version of it: where the two disagree, this one wins, and
 
 ## Stack (fixed — do not substitute)
 
-- Rails 8.1.x, Ruby 4.0.6, SQLite for **all** databases (primary, queue, cache,
+- Rails 8.1.x, Ruby 4.0.10, SQLite for **all** databases (primary, queue, cache,
   cable — separate files).
 - `solid_queue`, `solid_cache`, `solid_cable`. Propshaft. Importmap.
   **No Node build step.**
