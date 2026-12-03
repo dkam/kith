@@ -638,6 +638,14 @@ their address and cannot change whose cookie it is.
 
 ## How to work
 
+- **kith-web lives on GitHub, at `github.com/dkam/kith`, and it is public.**
+  Issues, pull requests, review and commit messages are read by anyone, so
+  nothing goes in one that could not go on the open web: no member, no
+  instance's host name, no credential. Work goes up as a branch and a pull
+  request there; CI runs on the pull request. `kith-web#N` in older commits
+  and in this file is Gitea's numbering (`git.booko.info/kith/kith-web`,
+  private, archived on 2026-12-03); GitHub's numbers are different, and each
+  issue moved across says where it came from.
 - Small commits, clear messages, one concern each.
 - Tests for every model rule, exhaustive tests for `Visibility`, and system
   tests for the invite → post → follow → comment happy path.
@@ -766,61 +774,38 @@ Several different things share the word *version*, and each has a name:
 - **`Kith::MINIMUM_NATIVE_VERSION`** — the oldest phone app this instance will
   talk to, published in its NodeInfo.
 
-**Bumping `Kith::VERSION` on `main` is the release.** `main` lives on two
-forges, and each has a pipeline that carries the release out:
+**Bumping `Kith::VERSION` on `main` is the release.** `main` lives on GitHub,
+and its pipeline carries the release out:
 
-- **`bin/build` → `git.booko.info/dkam/kith`.** Run by hand, and the package
-  is **private**. It reads the constant without booting Rails, pushes
-  `:vX.Y.Z`, `:<sha>` and `:latest`, and then creates the git tag and
-  pushes it to Gitea in the same run — *after* a successful push, because a tag
-  for an image that does not exist is a lie. amd64 only, because that is what
-  Kith is deployed to.
 - **`.github/workflows/build.yml` → `ghcr.io/dkam/kith`.** It runs by itself
-  when a change to `config/version.rb` reaches `main` on GitHub: amd64 and arm64
-  built natively and stitched into one manifest, tagged `:vX.Y.Z` and `:X.Y.Z`,
-  and — for a non-pre-release — `:latest`, the git tag and a GitHub Release.
+  when a change to `config/version.rb` reaches `main`: amd64 and arm64 built
+  natively and stitched into one manifest, tagged `:vX.Y.Z` and `:X.Y.Z`, and
+  — for a non-pre-release — `:latest`, the git tag and a GitHub Release.
 
   **This is the image `compose.yml` deploys**, because this package is *public*:
   a host pulls it with no `docker login`, no token on disk and nothing to
-  rotate. The Gitea package is private, and a host that was never logged in
-  fails the pull with *"repository does not exist or may require
-  authorization"* — which reads like a build that never happened rather than a
-  credential that was never supplied.
+  rotate.
+- **`bin/build` → `git.booko.info/dkam/kith`** is the fallback, for a day
+  GitHub cannot build. Run by hand, and the package is **private**. It reads
+  the constant without booting Rails, pushes `:vX.Y.Z`, `:<sha>` and
+  `:latest`, and then creates the git tag and pushes it to `origin` in the
+  same run — *after* a successful push, because a tag for an image that does
+  not exist is a lie. amd64 only, because that is what Kith is deployed to. A
+  host that was never logged in to that registry fails the pull with
+  *"repository does not exist or may require authorization"*, which reads like
+  a build that never happened rather than a credential that was never
+  supplied.
 
-So a release is: bump the constant and push `main` to both forges. **Nothing
-mirrors one to the other** — a merge on Gitea never reaches GitHub by itself —
-so it is two pushes, from a checkout with both remotes:
+So a release is: bump the constant and push `main`. GitHub builds and moves
+`:latest`, and the deployment follows on the next `docker compose up -d`. Pin
+`image:` to `:vX.Y.Z` if a host should hold still. A pre-release (any version
+containing a hyphen, e.g. `0.2.0-dev`) publishes its own image tag, moves no
+`:latest`, and earns no git tag.
 
-```
-git remote add github git@github.com:dkam/kith.git   # once
-git push origin main    # git.booko.info/kith/kith-web, where the PRs live
-git push github main    # github.com/dkam/kith, which builds the image
-```
-
-GitHub builds and moves `:latest`, and the deployment follows on the next
-`docker compose up -d` — `bin/build` is the Gitea mirror, not the thing that
-ships. Pin `image:` to `:vX.Y.Z` if a host should hold still. Both pipelines
-tag the same commit with the same name, so the two forges agree about what
-`vX.Y.Z` is. A pre-release (any version containing a hyphen, e.g. `0.2.0-dev`)
-publishes its own image tag on both, moves no `:latest`, and earns no git tag.
-
-`bin/build` makes a second image from the same commit. To put *the* image on
-Gitea instead — the very bytes that were deployed, both architectures — copy
-GitHub's, then its tag, in that order:
-
-```
-docker buildx imagetools create ghcr.io/dkam/kith:vX.Y.Z \
-  -t git.booko.info/dkam/kith:vX.Y.Z -t git.booko.info/dkam/kith:latest \
-  -t git.booko.info/dkam/kith:<full sha>
-git fetch github tag vX.Y.Z && git push origin vX.Y.Z
-```
-
-That is how v0.3.0 and v0.4.0 reached Gitea.
-
-Don't replace the two pushes with a Gitea push mirror without fixing the tags
-first. A push mirror prunes: it deletes whatever GitHub holds that Gitea does
-not, and GitHub holds the `vX.Y.Z` tag its own build created — its Release
-hangs off it — until someone copies that tag back.
+Gitea's registry also holds v0.3.0 and v0.4.0, copied byte for byte from
+ghcr rather than rebuilt, from when kith-web lived on Gitea. A copy is one
+command, if one is ever wanted again:
+`docker buildx imagetools create ghcr.io/dkam/kith:vX.Y.Z -t git.booko.info/dkam/kith:vX.Y.Z`.
 
 Tagging is not a separate step a human is trusted to remember, because they
 don't: splat's `config/version.rb` once read 1.14.0 while its newest git tag
