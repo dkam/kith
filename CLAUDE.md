@@ -266,7 +266,8 @@ Integer primary keys. Don't reach for UUIDs.
   authenticator, and 2FA is a condition on the one credential there is rather
   than a credential beside it. `two_factor?` is `otp_enabled_at.present?`, and
   there is deliberately no boolean next to the timestamp: two facts that can
-  disagree is how "enabled, with no secret" happens.
+  disagree is how "enabled, with no secret" happens. `otp_failed_attempts` is
+  the wrong answers at the code page since the password was last given.
 - **`posts`** — `belongs_to :actor`; `title` (optional), `audience` enum,
   `published_at` (**nullable: NULL is a draft**), `uri` (nullable now; will hold
   the ActivityPub id), `remote` boolean. The body is **not** a column: `has_rich_text :body` puts it in
@@ -575,7 +576,10 @@ to, the caller stores it in `otp_last_step`, and a code at or before that step
 is refused — so six digits read over a shoulder, or replayed from a form post,
 are worth nothing the second time inside the thirty seconds they are otherwise
 valid for. Confirming setup counts as a use, which is why
-`enable_two_factor!` takes the confirming step and stores it.
+`enable_two_factor!` takes the confirming step and stores it. Spending is one
+conditional `UPDATE` — the step moves only if it is still behind, a recovery
+code is marked only if it is still unused — so two requests carrying the same
+code at the same moment cannot both win.
 
 **The pending step is not a session, and this is the whole point.** A correct
 password from a member with 2FA on creates **no** `Session`. It leaves a
@@ -588,6 +592,26 @@ password salt, the way Rails keys its own password-reset token, which buys a
 rule for free: a password reset drops a pending token in flight, and a reset
 ends with every session destroyed, so "forgot password" is not a way around the
 second factor for whoever holds the mailbox.
+
+**Wrong answers are counted in the database, never in the cookie.** Five, and
+the password has to be given again. The Rails session is a cookie the browser
+hands back, and it can hand back the same one every time — so a count kept
+there reads zero forever for anybody who keeps the cookie the password step set
+and sends it with each guess. The first version did exactly that. The count is
+`members.otp_failed_attempts`, and the pending token is keyed on it as well as
+on the salt: a wrong answer moves the count, which spends the token it came
+with, and the code page issues the next one. A kept cookie is good for one
+answer. Giving the password is what buys a fresh five, so `start_two_factor_for`
+is the only place the count starts again.
+
+**An unconfirmed secret belongs to the member it was shown to.** It waits in the
+Rails session until a code confirms it, and the Rails session belongs to the
+browser, not to whoever is signed in on it. So it is held beside the member's
+id and offered to nobody else, and signing out resets the Rails session
+outright. Both, because a session also ends from elsewhere — a password reset,
+or 2FA turned on from another device — with nobody signing out on this browser.
+Without them, whoever abandoned a setup with the QR code scanned would hold the
+next person's second factor.
 
 **Recovery is ten codes, and then the console.** They are shown exactly once,
 rendered straight from the POST that made them so they never ride in a flash, a
@@ -605,7 +629,10 @@ because the recovery codes are on one of them.
 **Turning it off needs the password *and* a current code** — both, not either.
 The password alone would let anybody at an unlocked browser take the second
 factor off; a code alone would let them do it with a phone they had already
-taken.
+taken. That form and the one for new recovery codes are rate-limited **per
+member**, not per address: the person guessing there already holds a session,
+and the case worth worrying about is a stolen cookie, whose holder can change
+their address and cannot change whose cookie it is.
 
 ---
 
@@ -896,6 +923,12 @@ above, and `docs/phase-two.md` for what is designed but not yet built.
   sign-in still asks for a code; and the pending token is keyed on the password
   salt, so a reset mid-flow drops a token already in flight. Both halves are
   tested, because either one alone would look like it worked.
+- **The Rails session is a cookie, and a cookie can be sent back unchanged.**
+  Anything kept there that a client gains by rewinding — an attempt count, a
+  "used" flag — is not kept at all. Count in the database. The first two-factor
+  sign-in counted wrong codes in the session; keeping one cookie made the count
+  read zero forever, and the only test of it was a browser that politely sent
+  back whatever it was last given.
 - **Turbo Drive discards a 200 response to a form submission**, which is why
   the two-factor setup and new-codes forms carry `data-turbo="false"`. They
   *render* the recovery codes from the POST rather than redirecting, so ten
