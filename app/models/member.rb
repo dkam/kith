@@ -55,8 +55,13 @@ class Member < ApplicationRecord
   # token, which buys one rule for free: changing the password drops any
   # pending token in flight, so a reset cannot be used to walk past the code
   # page.
+  #
+  # And keyed on the count of wrong answers, which makes each token good for
+  # exactly one answer. A wrong one moves the count, and every token issued
+  # before it stops matching — including the copy of the cookie somebody kept
+  # so as to send it again with the next guess.
   generates_token_for :two_factor, expires_in: 5.minutes do
-    password_salt&.last(10)
+    [ password_salt&.last(10), otp_failed_attempts ]
   end
 
   normalizes :email_address, with: ->(e) { e.to_s.strip.downcase }
@@ -89,6 +94,16 @@ class Member < ApplicationRecord
 
     update!(otp_last_step: step)
     true
+  end
+
+  # A wrong answer at the code page, counted in the database: see
+  # `otp_failed_attempts` in the migration that added it. The increment is
+  # atomic, so two guesses sent at once are both counted, and the member is
+  # read back afterwards, so the count the caller decides on — and the next
+  # token, which is keyed on it — is the one the next request will see.
+  def missed_second_factor!
+    increment!(:otp_failed_attempts)
+    reload.otp_failed_attempts
   end
 
   # `step` is the step of the code that confirmed setup, stored so that the

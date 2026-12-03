@@ -5,11 +5,14 @@
 # `require_authentication` opens on it, which is the difference between a
 # second factor and a page you click past.
 class TwoFactorSessionsController < ApplicationController
-  # Five wrong answers and the password has to be given again. The counter
-  # lives in the Rails session, which anybody can clear — but clearing it
-  # drops the pending token out of the same cookie, so the price of a fresh
-  # five is re-entering the password, which is what the rate limit below is
-  # counting.
+  # Five wrong answers and the password has to be given again. The count is
+  # `members.otp_failed_attempts`, not anything in the Rails session: that is
+  # a cookie, and a cookie can be kept and sent back unchanged with every
+  # guess. The pending token is keyed on the count, so each wrong answer
+  # spends the token it came with and this controller issues the next one —
+  # which leaves a kept cookie good for one answer, not five. The price of a
+  # fresh five is the password, and that is what the rate limit on
+  # SessionsController#create is counting.
   MAX_ATTEMPTS = 5
 
   allow_unauthenticated_access
@@ -23,12 +26,12 @@ class TwoFactorSessionsController < ApplicationController
   def create
     return finish_signing_in if correct_answer?
 
-    record_wrong_answer
-
-    if attempts_spent?
+    if @member.missed_second_factor! >= MAX_ATTEMPTS
       forget_two_factor
       redirect_to new_session_path, alert: "Too many wrong codes. Sign in again."
     else
+      # The count moved, so the token this answer came with no longer matches.
+      session[:two_factor_token] = @member.generate_token_for(:two_factor)
       redirect_to two_factor_session_path, alert: "That code didn't work."
     end
   end
@@ -63,11 +66,4 @@ class TwoFactorSessionsController < ApplicationController
 
       redirect_to after_authentication_url
     end
-
-    def record_wrong_answer
-      session[:two_factor_attempts] = attempts + 1
-    end
-
-    def attempts = session[:two_factor_attempts].to_i
-    def attempts_spent? = attempts >= MAX_ATTEMPTS
 end

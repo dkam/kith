@@ -149,4 +149,27 @@ class MemberTwoFactorTest < ActiveSupport::TestCase
 
     assert_not_equal members(:alice), Member.find_by_token_for(:two_factor, token)
   end
+
+  # The count lives in the database rather than the cookie, and the token is
+  # keyed on it, so a wrong answer spends the token it came with.
+  test "a wrong answer is counted, and spends every pending token issued before it" do
+    token = @member.generate_token_for(:two_factor)
+
+    assert_equal 1, @member.missed_second_factor!
+    assert_equal 1, @member.reload.otp_failed_attempts
+    assert_nil Member.find_by_token_for(:two_factor, token)
+
+    following = @member.generate_token_for(:two_factor)
+    assert_equal @member, Member.find_by_token_for(:two_factor, following)
+  end
+
+  # Not a stale copy's idea of the count: two guesses that both loaded the
+  # member at zero still come to two.
+  test "a wrong answer is counted against the database, not the copy in hand" do
+    stale = Member.find(@member.id)
+
+    @member.missed_second_factor!
+
+    assert_equal 2, stale.missed_second_factor!
+  end
 end

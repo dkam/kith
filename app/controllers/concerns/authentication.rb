@@ -71,9 +71,11 @@ module Authentication
     # The pending token is deliberately not a Session, and this is the whole
     # point of it: `require_authentication` looks at `cookies.signed[:session_id]`
     # and nothing else, so no page can open halfway through signing in.
+    # Giving the password is what buys a fresh set of answers at the code page,
+    # so the count of wrong ones starts again here and nowhere else.
     def start_two_factor_for(member)
+      member.update_column(:otp_failed_attempts, 0)
       session[:two_factor_token] = member.generate_token_for(:two_factor)
-      session[:two_factor_attempts] = 0
     end
 
     def pending_two_factor_member
@@ -84,7 +86,6 @@ module Authentication
 
     def forget_two_factor
       session.delete(:two_factor_token)
-      session.delete(:two_factor_attempts)
     end
 
     def start_new_session_for(member)

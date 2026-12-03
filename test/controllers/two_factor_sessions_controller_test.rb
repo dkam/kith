@@ -13,6 +13,13 @@ class TwoFactorSessionsControllerTest < ActionDispatch::IntegrationTest
 
   def current_code(at: Time.current) = @totp.at(at)
 
+  # Six digits that are certainly not any of the three the drift window would
+  # accept right now.
+  def wrong_code
+    valid = (-Totp::DRIFT..Totp::DRIFT).map { |drift| current_code(at: Time.current + drift * Totp::STEP) }
+    %w[000000 111111 222222 333333].find { |code| !valid.include?(code) }
+  end
+
   test "a member without a second factor is signed in by the password alone" do
     assert_difference -> { members(:alice).sessions.count }, 1 do
       post session_url, params: { email_address: "alice@example.com", password: "password123" }
@@ -138,6 +145,41 @@ class TwoFactorSessionsControllerTest < ActionDispatch::IntegrationTest
       post two_factor_session_url, params: { otp_code: current_code }
     end
     assert_redirected_to new_session_url
+  end
+
+  # The first version counted in the Rails session, which is a cookie: keep
+  # the one the password step set, send it with every guess, and the count
+  # read zero forever. Each wrong answer now spends the token it came with.
+  test "a kept copy of the cookie is good for one answer, not five" do
+    give_password
+    name = cookies.to_hash.keys.find { |key| key.end_with?("_session") }
+    kept = cookies[name]
+
+    cookies[name] = kept
+    post two_factor_session_url, params: { otp_code: wrong_code }
+    assert_redirected_to two_factor_session_url
+
+    cookies[name] = kept
+    post two_factor_session_url, params: { otp_code: wrong_code }
+    assert_redirected_to new_session_url
+
+    cookies[name] = kept
+    assert_no_difference -> { @member.sessions.count } do
+      post two_factor_session_url, params: { otp_code: current_code }
+    end
+    assert_redirected_to new_session_url
+  end
+
+  test "giving the password again buys a fresh five" do
+    give_password
+    5.times { post two_factor_session_url, params: { otp_code: wrong_code } }
+    assert_redirected_to new_session_url
+
+    give_password
+    assert_difference -> { @member.sessions.count }, 1 do
+      post two_factor_session_url, params: { otp_code: current_code }
+    end
+    assert_redirected_to root_url
   end
 
   test "the pending token expires after five minutes" do

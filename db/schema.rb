@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_27_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -158,6 +158,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_080000) do
     t.integer "invite_allowance", default: 5, null: false
     t.integer "inviter_member_id"
     t.datetime "otp_enabled_at"
+    t.integer "otp_failed_attempts", default: 0, null: false
     t.integer "otp_last_step"
     t.string "otp_secret"
     t.string "password_digest", null: false
