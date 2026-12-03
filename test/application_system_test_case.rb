@@ -1,4 +1,27 @@
 require "test_helper"
+require "capybara/selenium/driver_specializations/chrome_driver"
+
+# Between tests Capybara 3.40 wipes Chrome's cookies and local storage with one
+# CDP call, Storage.clearDataForOrigin, for the origin "*". Chrome 158 rejects
+# "*" — "invalid argument: * is not a valid URL" — so every system test errored
+# at teardown, after its own assertions had passed.
+#
+# Swallowing the error would be worse than the error: that call is the only
+# thing clearing the last test's session cookie before the next one starts.
+# These tests only ever visit one origin, the app's, so "*" becomes that
+# origin and the wipe goes on doing its job.
+#
+# Delete this once a Capybara release stops sending "*".
+module ClearTheAppsOriginRatherThanStar
+  def execute_cdp(cmd, params = {})
+    if cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+      params = params.merge(origin: Capybara.current_session.server.base_url)
+    end
+
+    super
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ClearTheAppsOriginRatherThanStar)
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |options|
