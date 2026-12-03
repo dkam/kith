@@ -66,14 +66,16 @@ x-kith: &kith
     # Change it and every session ends and the setup code changes.
     SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env}
 
-    # Active Record encryption. Exactly one column is encrypted —
-    # LocalActor#private_key — and **nothing in Kith writes it yet**: it is the
-    # seam left for federation, which does not exist. The column is NULL on
-    # every row, Rails boots perfectly well with these unset, and the day
-    # something does write a key it will fail loudly rather than quietly.
+    # Active Record encryption. **Set these.** They were optional until
+    # 2026-10-27, when two-factor sign-in landed: before it, the only
+    # encrypted column was LocalActor#private_key and nothing ever wrote it.
+    # members.otp_secret is encrypted and *is* written — the moment any member
+    # turns 2FA on — and that write raises if these are unset. Kith still
+    # boots without them and everything else still works, so this is left
+    # soft rather than `:?`; the two-factor page checks for itself and says
+    # which variable is missing instead of returning a 500.
     #
-    # They are optional today, so setting them is simply one fewer thing to do
-    # later. One command each:
+    # One command each:
     #
     #   openssl rand -hex 32
     #

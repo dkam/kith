@@ -15,6 +15,96 @@ do, independently of the release version.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-03
+
+A member's rides come into Kith, and a member's account can ask for more than a
+password. Both are privacy work as much as features: an export is a whole
+Strava account and is read by allowlist, a ride keeps every point for its owner
+and nobody else, and a second factor that a kept cookie could rewind would have
+been decoration. Under them, two months of security releases.
+
+### Two-step sign-in
+
+Any member can turn on a six-digit code from an authenticator app, from their
+settings. Nobody is made to; the life log will require it when it lands.
+
+- A correct password with it on creates no session. The code page that follows
+  is the only thing that can finish signing in, and five wrong codes send you
+  back to the password. The count lives in the database — a draft of this kept
+  it in the cookie, which a browser can send back unchanged with every guess.
+- Ten recovery codes, shown once at setup, each good for one sign-in. Beyond
+  those, `Member.disable_two_factor!` from the console, beside
+  `reset_password!`. There is deliberately no self-service recovery: an
+  account-recovery flow an attacker can reach is a second door into what the
+  first was locked for.
+- The QR code is drawn here, as inline SVG, by `rqrcode` — the one new gem.
+  Never an image URL, because the provisioning URI *is* the secret.
+- Turning it on signs you out everywhere else. Turning it off needs the
+  password and a current code.
+
+**Operators: set `AR_ENCRYPTION_*` before anybody turns it on.** The secret is
+encrypted, and it is the first encrypted column Kith actually writes. Without
+the keys the settings page names the missing variable instead of failing; with
+them, they are as unlosable as the database.
+
+### Rides, from a Strava export
+
+A member uploads their Strava account export from settings, at
+`/settings/strava`, and every activity in it becomes a draft workout. Not
+through Strava's API: its terms let data be shown only to the athlete it
+belongs to, which rules out the one thing Kith is for, and an export is the
+member's own file. Uploading a newer export later brings the new activities in
+and never touches one already published.
+
+- The zip is read by allowlist — `activities.csv` and the activity files it
+  names, nothing else. An export is the whole account, logins, messages and
+  privacy zones with street addresses in them included, and none of that is
+  ever opened.
+- A workout keeps its name, type, distance, moving time and climb. Never the
+  private note, heart rate, weight, gear or weather.
+- The whole ride is kept, for its owner. Nothing shows a track to anybody yet.
+- The import runs as a job, reports back on the page, and deletes the zip
+  whatever happens.
+
+Rides can't be shared yet. When they can, they will be trimmed first, and the
+trim is in this release, tested and waiting: every point inside a circle
+around the places it protects is cut; the circle is off-centre, by a random
+offset fixed per member, so that the cut points of many rides do not fit a
+circle centred on the front door; and a trimmed ride's figures come from what
+is left, so the missing part cannot be measured either.
+
+**Operators:** an export can be 2 GB. The proxy in front must accept a body
+that size on `/rails/active_storage/disk/` — nginx's default is 1 MB — and the
+worker needs as much free space in `/tmp` while an import runs.
+
+### Security
+
+- Rails 8.1.4.1 and Ruby 4.0.10, both security releases.
+- Gems with published advisories, updated: websocket-driver (critical, and
+  Action Cable runs on it), rack, crass (a CSS sanitizer bypass, under the
+  sanitizer every post goes through), puma, net-ssh and others. sqlite3 2.10.2.
+- A direct upload needs a session. Active Storage's own controller never asked
+  who was there, so a signed-out visitor could be handed a URL to write a file
+  of any size into the volume that holds the databases and every photograph.
+- Files attached to nothing for a day are swept every hour: an export whose
+  form never arrived, a photo dropped into a post that was never saved.
+- Signing out clears the browser's whole Rails session, not only the session
+  cookie.
+
+### Running it
+
+- `compose.yml` pulls `ghcr.io/dkam/kith`, the public image, so a host needs no
+  registry login.
+- A container upgrading across a migration can no longer crash before the
+  migration runs: the setup-code announcement at boot waits for a database
+  that matches the code.
+
+### The phone apps
+
+- Android goes home by replacing the root rather than returning to it, so
+  signing in from a cold start lands on the feed.
+- The two-factor code page replaces, like the sign-in page before it.
+
 ## 0.3.0 — 2026-09-24
 
 Kith leaves the browser tab. It installs to a home screen, takes a link from

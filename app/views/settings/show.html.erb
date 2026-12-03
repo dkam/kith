@@ -84,9 +84,13 @@
     </div>
   </fieldset>
 
-  <div class="flex items-center gap-5 border-t border-rule pt-6">
+  <div class="flex flex-wrap items-center gap-5 border-t border-rule pt-6">
     <%= form.submit "Save", class: "btn" %>
     <%= link_to "Change your password", new_password_path, class: "btn-plain" %>
+    <%# The label carries the state, so the page says which it is without a
+        second line of prose about it. %>
+    <%= link_to @member.two_factor? ? "Two-step sign-in is on" : "Set up two-step sign-in",
+          settings_two_factor_path, class: "btn-plain" %>
   </div>
 <% end %>
 
@@ -148,6 +152,18 @@
 
     <%= form.submit "Make an endpoint", class: "btn-quiet" %>
   <% end %>
+</section>
+
+<%# Where a member's own records come in from. Each source has a page of its
+    own; Strava, for now, is the only one. %>
+<section class="mt-12 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Your activities</h2>
+  <p class="mt-2 max-w-prose text-sm text-quiet">
+    Bring in your rides, runs and walks from a Strava export. They arrive as drafts that only you can see.
+  </p>
+  <div class="mt-4">
+    <%= link_to "Import from Strava", settings_strava_import_path, class: "btn-quiet" %>
+  </div>
 </section>
 
 <%# Only for a member the life log is open to. For anybody else it does not

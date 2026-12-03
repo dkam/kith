@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -74,6 +74,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
     t.index ["actor_id"], name: "index_comments_on_actor_id"
     t.index ["post_id", "created_at"], name: "index_comments_on_post_id_and_created_at"
     t.index ["post_id"], name: "index_comments_on_post_id"
+  end
+
+  create_table "entries", force: :cascade do |t|
+    t.integer "actor_id", null: false
+    t.integer "audience", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.json "data", default: {}, null: false
+    t.string "external_id"
+    t.datetime "occurred_at", null: false
+    t.datetime "published_at"
+    t.integer "source_id"
+    t.string "type", null: false
+    t.datetime "updated_at", null: false
+    t.string "uri"
+    t.index ["actor_id", "type", "occurred_at"], name: "index_entries_on_actor_id_and_type_and_occurred_at"
+    t.index ["source_id", "external_id"], name: "index_entries_on_source_id_and_external_id", unique: true
   end
 
   create_table "feed_items", force: :cascade do |t|
@@ -152,9 +168,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
     t.string "email_address", null: false
     t.integer "invite_allowance", default: 5, null: false
     t.integer "inviter_member_id"
+    t.datetime "otp_enabled_at"
+    t.integer "otp_failed_attempts", default: 0, null: false
+    t.integer "otp_last_step"
+    t.string "otp_secret"
     t.string "password_digest", null: false
     t.integer "role", default: 0, null: false
     t.string "time_zone"
+    t.float "trim_bearing_deg", null: false
+    t.float "trim_offset_m", null: false
+    t.integer "trim_radius_m", default: 500, null: false
     t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_members_on_actor_id", unique: true
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
@@ -194,6 +217,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
     t.index ["uri"], name: "index_posts_on_uri", unique: true
   end
 
+  create_table "recovery_codes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "digest", null: false
+    t.integer "member_id", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.index ["member_id", "digest"], name: "index_recovery_codes_on_member_id_and_digest", unique: true
+    t.index ["member_id"], name: "index_recovery_codes_on_member_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -203,10 +236,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
     t.index ["member_id"], name: "index_sessions_on_member_id"
   end
 
+  create_table "sources", force: :cascade do |t|
+    t.json "config", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.integer "kind", null: false
+    t.datetime "last_imported_at"
+    t.integer "member_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "kind"], name: "index_sources_on_member_id_and_kind", unique: true
+  end
+
+  create_table "strava_imports", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "finished_at"
+    t.integer "member_id", null: false
+    t.json "result", default: {}, null: false
+    t.integer "state", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "created_at"], name: "index_strava_imports_on_member_id_and_created_at"
+    t.index ["member_id"], name: "index_strava_imports_one_unfinished_per_member", unique: true, where: "state IN (0, 10)"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "comments", "actors"
   add_foreign_key "comments", "posts"
+  add_foreign_key "entries", "actors"
+  add_foreign_key "entries", "sources"
   add_foreign_key "feed_items", "members"
   add_foreign_key "feed_items", "posts"
   add_foreign_key "follows", "actors", column: "followed_actor_id"
@@ -220,5 +276,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_100000) do
   add_foreign_key "notifications", "actors"
   add_foreign_key "notifications", "members"
   add_foreign_key "posts", "actors"
+  add_foreign_key "recovery_codes", "members"
   add_foreign_key "sessions", "members"
+  add_foreign_key "sources", "members"
+  add_foreign_key "strava_imports", "members"
 end

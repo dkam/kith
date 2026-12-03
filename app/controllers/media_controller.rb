@@ -44,13 +44,17 @@ class MediaController < ApplicationController
   end
 
   private
+    # The type and the name are the variant's, not the original's: a variant
+    # can be a different format from the file it was made from, and
+    # `variant.blob` is the original.
     def send_variant(blob, variant_name, filename:)
-      variant = blob.variant(AttachableMedia.transformation_for(variant_name)).processed
+      transformation = AttachableMedia.transformation_for(variant_name, content_type: blob.content_type)
+      variant = blob.variant(transformation).processed
 
       send_data variant.download,
-        type: variant.blob.content_type,
+        type: variant.content_type,
         disposition: :inline,
-        filename: filename.to_s
+        filename: "#{filename.base}.#{variant.variation.format}"
     end
 
     # Private media must not be written to a shared cache, nor left in the

@@ -105,6 +105,15 @@ bound to a PKCE challenge, and an exchange of that code for a device token.
 Whatever the web sign-in gains later — passkeys, OIDC through Clinch — the app
 gains on the same day, because it signs in through the web page.
 
+**Two-factor sign-in is the first thing to arrive that way, and it took no
+work here at all.** A member with 2FA on gives their password in the WebView,
+is sent to `/session/two_factor`, types a code from their authenticator, and
+only then is there a session for the consent page to sit behind. The device
+token minted at the end of the flow therefore inherits the second factor by
+construction: step 1 is the web's sign-in, whatever the web's sign-in has
+become. Nothing in this document changes, and nothing in the shell does
+either — the WebView follows an ordinary redirect to an ordinary page.
+
 ### The flow
 
 1. The member signs in **in the WebView** at `/session/new`, as on the web.

@@ -61,6 +61,33 @@ module Authentication
       session.delete(:return_to_after_authenticating) || root_url
     end
 
+    # --- The second factor, before there is a session -----------------------
+    #
+    # A correct password from a member with 2FA on creates no Session at all.
+    # It leaves a token in the Rails session — five minutes, in the encrypted
+    # cookie, nothing in the database — and TwoFactorSessionsController is the
+    # only thing that reads it.
+    #
+    # The pending token is deliberately not a Session, and this is the whole
+    # point of it: `require_authentication` looks at `cookies.signed[:session_id]`
+    # and nothing else, so no page can open halfway through signing in.
+    # Giving the password is what buys a fresh set of answers at the code page,
+    # so the count of wrong ones starts again here and nowhere else.
+    def start_two_factor_for(member)
+      member.update_column(:otp_failed_attempts, 0)
+      session[:two_factor_token] = member.generate_token_for(:two_factor)
+    end
+
+    def pending_two_factor_member
+      token = session[:two_factor_token]
+
+      Member.find_by_token_for(:two_factor, token) if token.present?
+    end
+
+    def forget_two_factor
+      session.delete(:two_factor_token)
+    end
+
     def start_new_session_for(member)
       member.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
@@ -68,9 +95,13 @@ module Authentication
       end
     end
 
+    # The Rails session goes too. It belongs to the browser rather than to the
+    # member, so whatever was left in it — a half-finished authenticator setup,
+    # with its secret — would otherwise be waiting for whoever signs in next.
     def terminate_session
       Current.session.destroy
       Current.session = nil
       cookies.delete(:session_id)
+      reset_session
     end
 end

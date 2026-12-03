@@ -56,12 +56,35 @@ class ConfigurationsControllerTest < ActionDispatch::IntegrationTest
       settings_path => "modal",
       invites_path => "modal",
       new_session_path => "replace",
+      two_factor_session_path => "replace",
       media_path("signed", "full") => "modal"
     }.each do |path, expectation|
       rule = matching_rule("ios_v1", path)
       assert rule, "no rule matches #{path}"
       assert_equal expectation, rule["properties"]["context"] || rule["properties"]["presentation"],
         "#{path} is not #{expectation}"
+    end
+  end
+
+  # Every redirect to root means "you are finished, go home", and the two
+  # platforms spell that differently. On Android `clear_all` pops back to the
+  # start destination and keeps it — the location is never visited — and from
+  # the start destination itself it is turned into no navigation at all. A
+  # signed-out launch makes /session/new the start destination, so signing in
+  # did nothing (kith-web#2). `replace_root` clears the stack and puts the new
+  # location at its root, from anywhere.
+  test "going home on Android replaces the root rather than returning to it" do
+    assert_equal "replace_root", matching_rule("android_v1", root_path)["properties"]["presentation"]
+  end
+
+  # hotwire-native-ios lets a swipe down dismiss any sheet unless told not to,
+  # and the composer is a sheet with somebody's unsaved words in it.
+  test "on iOS a swipe cannot dismiss the composer and its draft" do
+    [ new_post_path, edit_post_path(posts(:alice_public)) ].each do |path|
+      properties = matching_rule("ios_v1", path)["properties"]
+
+      assert_equal false, properties["modal_dismiss_gesture_enabled"], "#{path} can be swiped away"
+      assert_equal false, properties["pull_to_refresh_enabled"], "#{path} can be pulled to refresh"
     end
   end
 

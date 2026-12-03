@@ -84,6 +84,35 @@ class MediaControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # An iPhone photo arrives as HEIC, which Safari shows and Chrome and Firefox
+  # do not. Every variant of one is a JPEG, and is labelled as one.
+  test "a HEIC photo is served as a JPEG, in every variant" do
+    heic = embed_photo(@private_post, filename: "landscape.heic", content_type: "image/heic")
+    sign_in_as members(:alice)
+
+    %w[ thumb feed full ].each do |variant|
+      get media_url(signed(heic), variant)
+
+      assert_response :success
+      assert_equal "image/jpeg", response.media_type, "the #{variant} variant's type"
+      assert response.body.b.start_with?("\xFF\xD8\xFF".b), "the #{variant} variant is not a JPEG"
+      assert_match(/filename="landscape\.jpe?g"/, response.headers["Content-Disposition"])
+      refute_includes response.body, "Kith Test Camera"
+    end
+  end
+
+  # Only what a browser cannot show is converted. JPEG would flatten a PNG's
+  # transparency to black and smear a screenshot's text.
+  test "a PNG stays a PNG" do
+    png = embed_photo(@private_post, filename: "landscape.png", content_type: "image/png")
+    sign_in_as members(:alice)
+
+    get media_url(signed(png), :feed)
+
+    assert_equal "image/png", response.media_type
+    assert response.body.b.start_with?("\x89PNG".b)
+  end
+
   test "an invented variant is not routable" do
     sign_in_as members(:alice)
 

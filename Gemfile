@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem "rails", "~> 8.1.3", ">= 8.1.3.1"
+gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use sqlite3 as the database for Active Record
@@ -54,6 +54,13 @@ gem "sentry-rails"
 # The official Ruby MCP SDK, for the per-member endpoint an agent connects to
 # [https://github.com/modelcontextprotocol/ruby-sdk]
 gem "mcp", "~> 1.5"
+# Reads a member's Strava account export, entry by entry and without
+# extracting it — see StravaExport [https://github.com/rubyzip/rubyzip]
+gem "rubyzip", "~> 3.6"
+
+# The QR code on the two-factor setup page. Pure Ruby, and it draws the SVG
+# itself — the secret is never handed to anybody else's server to render.
+gem "rqrcode", "~> 3.1"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -79,3 +86,6 @@ group :test do
   gem "capybara"
   gem "selenium-webdriver"
 end
+# Parses activities.csv in a Strava export. A bundled gem since Ruby 3.4, so it
+# has to be named here for `require "csv"` to work under Bundler.
+gem "csv", "~> 3.3"

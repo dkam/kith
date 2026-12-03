@@ -15,7 +15,7 @@ file is the living version of it: where the two disagree, this one wins, and
 
 ## Stack (fixed — do not substitute)
 
-- Rails 8.1.x, Ruby 4.0.6, SQLite for **all** databases (primary, queue, cache,
+- Rails 8.1.x, Ruby 4.0.10, SQLite for **all** databases (primary, queue, cache,
   cable — separate files).
 - `solid_queue`, `solid_cache`, `solid_cable`. Propshaft. Importmap.
   **No Node build step.**
@@ -30,6 +30,11 @@ file is the living version of it: where the two disagree, this one wins, and
   identity provider must never be able to create a member, or invite-only means
   "plus whoever an IdP vouches for". See *"One password, and as many identity
   providers as you like"* in `docs/phase-two.md`.
+- **Two-factor sign-in with an authenticator app (TOTP)**, optional for
+  everybody and **required for the life log**. Any member may turn it on from
+  their settings; nobody else is made to. The arithmetic is RFC 6238 over
+  Ruby's own OpenSSL in `Totp` — no `rotp` — and `ErrorReport`'s sibling rule
+  applies: see *"The second factor"* below.
 - Active Storage with `rails_storage_proxy` route resolution and
   `image_processing` (vips). Disk service in dev, S3-compatible in prod via env.
 - Minitest, fixtures, system tests with headless Chrome. **No RSpec, no
@@ -47,9 +52,18 @@ Beyond the Rails defaults, only:
 - `json` pinned to `~> 2.7` — Ruby 4.0 ships json 3.x as a default gem, and its
   `JSON.parse` arity change breaks `ActiveSupport::JSON.decode`, which every
   signed cookie goes through. Remove the pin when Rails supports json 3.
+- `rqrcode` — the QR code on the two-factor setup page (approved 2026-10-27).
+  Pulls in `rqrcode_core` and `chunky_png`, both pure Ruby. It draws the SVG
+  here, which is the point: the provisioning URI *is* the shared secret, so it
+  must not be the `src` of an image nor travel to anybody else's renderer.
 - `sentry-rails` — optional error reporting (approved 2026-09-16). Inert unless
   `SENTRY_DSN` is set; what may leave is `ErrorReport`'s decision. See
   *"Error reporting"* below.
+- `rubyzip` — reads a Strava account export without extracting it (approved
+  2026-10-26). FIT files are decoded by hand, in `Track::Fit`, not by a gem.
+- `csv` — parses a Strava export's `activities.csv` (approved 2026-10-26). A
+  bundled gem rather than a default one since Ruby 3.4, so under Bundler
+  `require "csv"` raises LoadError unless it is named in the Gemfile.
 
 **Ask before adding any other gem.**
 
@@ -130,6 +144,106 @@ These are design decisions, not suggestions.
 - **Opting onto the web is a one-way door**, so it is never the default. Once
   crawled, unpublishing is theatre.
 
+### Strava export, and the trim
+
+Phase two's first piece (kith-web#1, 2026-10-27). `docs/phase-two.md`,
+*Fitness*, holds what is still to build — sharing, zones, the friends who see
+a ride whole.
+
+- **Strava arrives as an export, never through its API.** The API agreement
+  lets data be shown only to the athlete it belongs to, which rules out the
+  one thing Kith exists to do with a ride. A member's own export is their own
+  file. So the `strava_export` source holds no credential: it is there so
+  that `(source_id, external_id)` — the activity id — makes the next import
+  idempotent. `StravaExport.new(member:, path:).import`, or
+  `kith:strava_import` from the console.
+- **Zip only, and running it again is how new rides arrive.** Exports are
+  cumulative. A new id is a new draft; a known draft is rebuilt from the new
+  row and file, and written only if something differs; a published workout
+  is never touched; a draft whose id has gone from a cleanly parsed CSV is
+  destroyed, track and all, and a published one stays, because a reader has
+  seen it.
+- **Read by allowlist.** `activities.csv`, and the `activities/` files its
+  `Filename` column names — `\Aactivities/\d+\.(gpx|tcx|fit)(\.gz)?\z` and
+  nothing else. Every other entry is never opened: an export is the whole
+  account, with logins, messages, device ids, followers and privacy zones
+  with street addresses in them. Nothing is extracted to disk, and every
+  entry is capped at 64 MB *as it is read*, inner gzip included.
+- **Fail closed.** Anything wrong with the CSV as a whole — a column missing
+  or doubled, no rows, a blank, non-numeric or repeated id — refuses the
+  import before anything is written. One bad activity is reported in
+  `failed` as `[activity id, exception class]`, never a message, and gets no
+  partial entry.
+- **`data` is exactly** `name`, `activity_type` (Kith's own vocabulary,
+  `Workout::ACTIVITY_TYPES`), `source_activity_type`, and Strava's own
+  `distance_m`, `moving_time_s` and `elevation_gain_m`. Never the private
+  note, weight, heart rate, calories, description, gear or weather.
+  `Workout` refuses any other key.
+- **The whole ride is kept, for its owner** (dkam: *"the only time to strip
+  location is when sharing"*). `Workout#full_track` is every point, rounded to
+  six places, as GeoJSON; the name is so that no view reaches for
+  `workout.track` and renders the owner's copy to a reader. Nothing serves it
+  yet: no route, no MCP tool, no coordinates in an error or the rake task's
+  output. When something does, it goes through the media rules and
+  `Visibility`. The original file is never kept.
+- **No link out.** `uri` is NULL on every workout: the Strava activity shows
+  the whole track and the true totals. The id is in `external_id`.
+- **A member imports from settings** (kith-web#6), at `/settings/strava`. The
+  zip arrives by direct upload, the way photos do, and the form carries only
+  its blob's signed id — of a blob attached to nothing, because the job purges
+  what it is given, and a photo's blob is not an export. A `StravaImport` is
+  `queued → running → done | refused | failed`, one unfinished per member
+  (the model checks; a partial unique index holds it). `StravaImportJob` is
+  given the import's **id**, never a path, because a job's arguments sit in
+  the queue database. It opens the blob as a tempfile, runs `StravaExport`,
+  records the counts and failed ids, or a `Refused` message, or only the class
+  of anything else, and **purges the zip in an `ensure`**. What it re-raises
+  is `StravaImportJob::Failed`, carrying the class name and the backtrace and
+  no cause, because the error report, solid_queue's failed executions and the
+  job log all read the message. The result reaches the page by Turbo Stream,
+  on a stream signed for that member alone. The zip is capped at 2 GB, on the
+  blob, before anything is enqueued; `StravaExport` refuses more than 100,000
+  entries from the zip's end record, before its directory is parsed.
+- **`PurgeUnattachedBlobsJob` sweeps every hour**: any blob attached to
+  nothing for a day goes — an export whose form never arrived, and the
+  composer's orphaned photos alike — and an import left queued or running for
+  a day is failed and its zip purged, so a dead process locks nobody out.
+- **The stored track** is a GeoJSON Feature: a MultiLineString, one line per
+  segment, with `properties.times` parallel to it in whole seconds **since
+  that segment's first point** — never absolute, because on a trimmed copy an
+  absolute time would time the cut, and a time is a distance. Elevation, or
+  `times`, is left out of the whole track if any point lacks it.
+- **A trim makes a gap, not a shortcut.** `Track#trim` drops every point
+  inside a circle *anywhere* in the ride, ends a segment there, and drops any
+  segment left with fewer than two points. Joining across would draw a line
+  through the house.
+- **The trim circle is off-centre, by an offset that never changes.** With a
+  circle centred on home, the cut points of a few rides all sit on it and a
+  circle fitted to them finds the front door (Hassan, Hussain and Bates,
+  USENIX Security 2018); a random radius per ride does not help. So each
+  circle is centred `members.trim_offset_m` metres along
+  `members.trim_bearing_deg` from the point it protects, with radius
+  R + offset, so nothing within R survives and the centre is not home. The
+  offset is random per member, **stored** and `attr_readonly`, because a
+  second offset is a second family of cut points; not derived from
+  `secret_key_base`, because rotating that after a leak would quietly re-draw
+  every one. It is in **metres, not a fraction of R**: with a fraction, a new
+  radius slides the centre along the line from home, and two families of cut
+  points then locate it exactly. In metres the circles are concentric, and
+  fit no better together than apart — which also covers a Strava zone whose
+  radius changes between imports.
+- **What was cut must not be measurable.** The stronger attack (Dhondt, Le
+  Pochat et al., CCS 2022) needs only the distance inside the circle, from
+  the reported total against the visible track, or from timestamps. So a
+  trimmed copy's figures will come from its trimmed track (`Track#distance_m`
+  and friends), never from Strava's; only the owner sees Strava's.
+- **The trim is pinned and versioned.** The formulas are in `Track::Geo` and
+  `Track#trim`, and they are `Track::Trim::VERSION` 1: change one and it is a
+  new version, never a fix. The shared copy will record its version. The
+  fixtures in `test/fixtures/files/trim/` were answered by an independent
+  Python implementation; do not edit one to make Ruby pass.
+
+
 ---
 
 ## Schema shape (federation-ready)
@@ -145,6 +259,15 @@ Integer primary keys. Don't reach for UUIDs.
   ranked enum `member` / `moderator` / `admin` / `owner` — see `Authority` —
   `invite_allowance` is how many people they may bring in, and `time_zone` is
   where they read from (nullable: the instance's clock until they say).
+  `trim_radius_m`, `trim_bearing_deg` and `trim_offset_m` are how their rides
+  are trimmed when shared; the last two are random, set once and read-only.
+  `otp_secret` (encrypted), `otp_enabled_at` and `otp_last_step` are the
+  second factor — columns rather than rows because a member holds one
+  authenticator, and 2FA is a condition on the one credential there is rather
+  than a credential beside it. `two_factor?` is `otp_enabled_at.present?`, and
+  there is deliberately no boolean next to the timestamp: two facts that can
+  disagree is how "enabled, with no secret" happens. `otp_failed_attempts` is
+  the wrong answers at the code page since the password was last given.
 - **`posts`** — `belongs_to :actor`; `title` (optional), `audience` enum,
   `published_at` (**nullable: NULL is a draft**), `uri` (nullable now; will hold
   the ActivityPub id), `remote` boolean. The body is **not** a column: `has_rich_text :body` puts it in
@@ -170,6 +293,21 @@ Integer primary keys. Don't reach for UUIDs.
   `read_write`, integer-backed and sparse so narrower grants fit between them,
   and it is **fixed at issue** — a token handed out as read-only never quietly
   becomes able to write. To change it, revoke and reissue.
+- **`sources`** — `member_id`, `kind` (sparse enum: `strava_export`), `config`
+  JSON, `last_imported_at`. A member's account on a service, one per kind.
+  On members, because only local people hold accounts.
+- **`entries`** — STI (`Workout`), `actor_id`, `occurred_at` (when it
+  happened, not when it arrived), `published_at` (**NULL is a draft**, as for
+  posts), `audience` (the same `Audience` concern as posts), `source_id` and
+  `external_id` (unique together; a NULL source never collides), `uri`, and
+  `data` JSON for the kind's own facts. The emitted record, as against the
+  written one — see `docs/phase-two.md`, *The shape*.
+- **`recovery_codes`** — `member_id`, `digest`, `used_at`. Ten per member, made
+  at setup and shown exactly once. Sixteen base32 characters, stored as a plain
+  SHA-256 digest: at eighty bits nobody chose there is no dictionary for
+  bcrypt's cost to be slowing down, and ten are checked on every attempt.
+  Spent rather than deleted, so "three left" is a question the table answers.
+  Making new ones replaces every old one.
 
 ### Deviations from the original brief, and why
 
@@ -256,6 +394,13 @@ Integer primary keys. Don't reach for UUIDs.
   goes with everything else.
 - `MediaHelper` is the only thing in the app that turns an attachment into a
   `src`. Keep it that way.
+- **A direct upload needs a session.** Active Storage's controllers inherit
+  from `ActionController::Base`, not `ApplicationController`, so they never
+  ask who is there. Its direct upload let anybody make a blob and write into
+  storage, with no cap on the size (kith-web#11). `DirectUploadsController`
+  is drawn at the same path, ahead of it, with `Authentication`. Only that step
+  is guarded: the `PUT` that carries the bytes is authorised by the token it
+  hands out.
 
 ---
 
@@ -413,6 +558,84 @@ with a green suite either side of it.
 
 ---
 
+## The second factor
+
+Optional for everybody, **required for the life log**, and never imposed on
+anyone else. `Member#two_factor?` is the only question anything asks about it.
+
+`Totp` is the arithmetic and nothing else — RFC 6238 over Ruby's own OpenSSL,
+SHA-1, six digits, thirty-second steps, one step of drift either side, with
+`Totp::Base32` for the few lines RFC 4648 needs that Ruby's standard library
+does not have. It reads no column and writes nothing. `TotpTest` checks it
+against the *published* vectors rather than against its own output, because an
+implementation that agrees only with itself hands out codes no authenticator
+app recognises and looks perfectly correct doing it.
+
+**A code is spent once.** `verify` returns the *step* a correct code belonged
+to, the caller stores it in `otp_last_step`, and a code at or before that step
+is refused — so six digits read over a shoulder, or replayed from a form post,
+are worth nothing the second time inside the thirty seconds they are otherwise
+valid for. Confirming setup counts as a use, which is why
+`enable_two_factor!` takes the confirming step and stores it. Spending is one
+conditional `UPDATE` — the step moves only if it is still behind, a recovery
+code is marked only if it is still unused — so two requests carrying the same
+code at the same moment cannot both win.
+
+**The pending step is not a session, and this is the whole point.** A correct
+password from a member with 2FA on creates **no** `Session`. It leaves a
+`generates_token_for :two_factor` token in the Rails session — five minutes, in
+the encrypted cookie, nothing in the database — and
+`TwoFactorSessionsController` is the only thing that reads it.
+`require_authentication` looks at `cookies.signed[:session_id]` and nothing
+else, so no page can open halfway through signing in. The token is keyed on the
+password salt, the way Rails keys its own password-reset token, which buys a
+rule for free: a password reset drops a pending token in flight, and a reset
+ends with every session destroyed, so "forgot password" is not a way around the
+second factor for whoever holds the mailbox.
+
+**Wrong answers are counted in the database, never in the cookie.** Five, and
+the password has to be given again. The Rails session is a cookie the browser
+hands back, and it can hand back the same one every time — so a count kept
+there reads zero forever for anybody who keeps the cookie the password step set
+and sends it with each guess. The first version did exactly that. The count is
+`members.otp_failed_attempts`, and the pending token is keyed on it as well as
+on the salt: a wrong answer moves the count, which spends the token it came
+with, and the code page issues the next one. A kept cookie is good for one
+answer. Giving the password is what buys a fresh five, so `start_two_factor_for`
+is the only place the count starts again.
+
+**An unconfirmed secret belongs to the member it was shown to.** It waits in the
+Rails session until a code confirms it, and the Rails session belongs to the
+browser, not to whoever is signed in on it. So it is held beside the member's
+id and offered to nobody else, and signing out resets the Rails session
+outright. Both, because a session also ends from elsewhere — a password reset,
+or 2FA turned on from another device — with nobody signing out on this browser.
+Without them, whoever abandoned a setup with the QR code scanned would hold the
+next person's second factor.
+
+**Recovery is ten codes, and then the console.** They are shown exactly once,
+rendered straight from the POST that made them so they never ride in a flash, a
+cookie or a URL. Beyond them, `Member.disable_two_factor!` from the console —
+deliberately not a self-service flow, because a "recover my account" path an
+attacker can reach is a second door into what the first one was locked for.
+
+**The QR code is the secret.** It is drawn here by `rqrcode` and inlined as
+SVG, never an `<img src>`: the provisioning URI carries the shared secret, and
+a URL ends up in access logs, `Referer` headers and a browser's history. That
+is the media rule about blob URLs wearing a different coat. Every response from
+`TwoFactorsController` is `Cache-Control: no-store` for the same reason, and
+because the recovery codes are on one of them.
+
+**Turning it off needs the password *and* a current code** — both, not either.
+The password alone would let anybody at an unlocked browser take the second
+factor off; a code alone would let them do it with a phone they had already
+taken. That form and the one for new recovery codes are rate-limited **per
+member**, not per address: the person guessing there already holds a session,
+and the case worth worrying about is a stolen cookie, whose holder can change
+their address and cannot change whose cookie it is.
+
+---
+
 ## How to work
 
 - Small commits, clear messages, one concern each.
@@ -455,10 +678,14 @@ bin/rails kith:invites      # the door, the cap, everyone's allowance
 bin/rails kith:door[closed] # open | closed
 bin/rails kith:member_cap[40]          # pass nothing to lift it
 bin/rails kith:allowance[email,10]
+bin/rails "kith:strava_import[email,/path/to/export.zip]"   # counts and ids only
 bin/build              # build + push the image, and tag the release
 
 # forgotten password — from bin/rails console, or bin/rails runner
 Member.reset_password!("alice@example.com")   # => the new password; also signs them out
+
+# lost the phone *and* the ten recovery codes. Also signs them out everywhere.
+Member.disable_two_factor!("alice@example.com")   # or "@alice"
 ```
 
 ### Deploying
@@ -493,10 +720,32 @@ check. `/up` is excluded from the https redirect *and* from the host check,
 because the health check is the container asking itself over http, by a name no
 certificate covers.
 
+**`AR_ENCRYPTION_*` stopped being optional on 2026-10-27.** Until two-factor
+sign-in landed, exactly one column was encrypted — `LocalActor#private_key` —
+and nothing ever wrote it, so an instance with those three variables unset
+booted and ran perfectly. `members.otp_secret` is encrypted and *is* written,
+the moment any member turns 2FA on. With the keys unset that write raises, so
+set all three before anybody reaches that page. `compose.yml` says so too.
+
+**The server must run NTP.** A TOTP code is derived from the clock, and Kith
+allows one thirty-second step of drift either side. A server a couple of
+minutes out rejects every correct code every member types, and the symptom is
+"nobody can sign in" with nothing wrong in the logs.
+
 `ProductionTest` boots a real production process to assert all of it, the way
 `ErrorReportingTest` does. This is configuration the suite never otherwise
 loads, so every line of it can be wrong for months with a green suite behind
 it.
+
+**A Strava export is up to 2 GB, and it passes through the proxy, Puma and
+the worker's temp directory.** Production stores files with the Disk service,
+so a direct upload is a PUT to `/rails/active_storage/disk/` on the web
+container itself. The proxy in front must accept request bodies of
+`StravaImport::MAX_BYTES` on that path, or a large export stops partway with
+an error from the proxy rather than from Kith (nginx's default is 1 MB). Then
+`StravaImportJob` reads it with `export.open`, which copies the whole zip into
+the worker's temporary directory first: the worker needs that much free
+space in `/tmp` for as long as an import runs.
 
 ### Releases
 
@@ -580,10 +829,45 @@ was v1.7.8 — eight releases with no commit you could check out.
 **Not in phase 1**: federation, ActivityPub, RSS ingest, circles, likes,
 passkeys, OIDC, search, DMs.
 
+**Phase two began 2026-10-26** with the Strava export importer (kith-web#1):
+sources, entries, `Workout` and `Track`. See *"Strava export, and the trim"*
+above, and `docs/phase-two.md` for what is designed but not yet built.
+
 ---
 
 ## Things that will bite you
 
+- **A direct upload is in storage before its form arrives.** Whatever the
+  form then decides, the file is already there: so a size cap is checked on
+  the blob, never on a field, a refused upload is purged on the spot, and
+  `PurgeUnattachedBlobsJob` catches the uploads whose form never came. For a
+  Strava export that file is the member's whole account.
+- **Nothing about a Strava zip's contents may reach a log, an error report or
+  a page** — not an exception's message, and not the blob's filename, which
+  is Strava's. A refusal's message is shown only because it is a
+  `StravaExport::Refused`, which names a part of the file and never a value
+  from it; `StravaImport#refuse!` will take nothing else. `filename` is in
+  `filter_parameters` for the direct upload's request line.
+- **Strava's `activities.csv` repeats its headers.** Distance, Elapsed Time,
+  Max Heart Rate, Relative Effort and Commute each appear twice: first in
+  display units (Distance in km), then in SI (metres, seconds).
+  `CSV.parse(headers: true)` hands back the first, which is wrong.
+  `StravaExport` resolves columns by name, takes the last Distance, and
+  refuses the import if Distance is not there exactly twice or any other
+  column it reads is not there exactly once.
+- **A real export's TCX has whitespace before `<?xml`**, which a strict
+  parser refuses. `Track::Xml` strips it.
+- **A GPX may hold a one-point segment; a MultiLineString may not.** `Track`
+  joins a lone point to the next segment, or the one before if it is last,
+  as it is built. Dropping it would lose where the ride may have begun, and
+  move the trim's start circle; keeping it alone would write a track
+  `Track.from_geojson` then refuses.
+- **`full_track` is its owner's alone**, and the whole ride: it is a GPS trace
+  of their house. Never render it, return it from MCP or an API, or print a
+  coordinate from it. A reader will get the trimmed copy, which sharing adds.
+- **Never print a name, a coordinate or a zone** from an import — not in a
+  log, an exception message, the rake task's output, or a test's failure
+  message. Activity ids only. An `assert_equal` on two tracks prints both.
 - **Development runs the same four SQLite files as production**, and the same
   solid_queue / solid_cache / solid_cable stores. Jobs do not run unless
   something is working the queue: use `bin/dev`, not a bare `bin/rails server`,
@@ -601,6 +885,13 @@ passkeys, OIDC, search, DMs.
 - **Selenium clicks by coordinate.** `ApplicationSystemTestCase#visit` waits for
   the stylesheet to apply before returning, because a late layout shift makes
   clicks miss.
+- **Capybara 3.40 clears Chrome for the origin `*`, which Chrome 158 refuses**,
+  and every system test then errors at teardown with *"\* is not a valid
+  URL"* — after its own assertions have passed. `ApplicationSystemTestCase`
+  swaps `*` for the app's origin rather than swallowing the error, because that
+  call is the only thing clearing one test's session cookie before the next;
+  `TestIsolationTest` fails if it ever stops doing so. Delete the patch once a
+  Capybara release stops sending `*`.
 - **Only ever run one test process against `storage/test.sqlite3` at a time.**
   A second one produces `SQLite3::BusyException` that surfaces as unrelated,
   baffling failures five seconds later.
@@ -621,6 +912,36 @@ passkeys, OIDC, search, DMs.
   makes the paragraphs itself, escaping as it goes. Kith stores HTML because
   the editor produces HTML; nothing is gained by letting a JSON-RPC caller
   choose the markup that gets stored.
+- **Name every two-factor field `otp_…`** — `otp_code`, `otp_recovery_code`.
+  `:otp` is already in `config.filter_parameters`, and that prefix is the only
+  reason a second factor does not get written into the log. Call one of them
+  `code` and the filtering silently stops applying.
+  `TwoFactorSessionsControllerTest` broadcasts the Rails logger into a StringIO
+  through a whole sign-in and asserts the code, the recovery code and the
+  secret are all absent — and that `[FILTERED]` is *present*, because a capture
+  that logged no parameters at all would prove nothing.
+- **The pending two-factor token is not a session.** Nothing behind
+  `require_authentication` may open on it. It is a token in the Rails session,
+  not a `Session` row, and `resume_session` has never heard of it — but the
+  check that keeps it that way is one test, which walks four guarded pages
+  holding a pending token and asserts all four bounce.
+- **A password reset must not route around the second factor.**
+  `PasswordsController#update` ends with `sessions.destroy_all`, so the next
+  sign-in still asks for a code; and the pending token is keyed on the password
+  salt, so a reset mid-flow drops a token already in flight. Both halves are
+  tested, because either one alone would look like it worked.
+- **The Rails session is a cookie, and a cookie can be sent back unchanged.**
+  Anything kept there that a client gains by rewinding — an attempt count, a
+  "used" flag — is not kept at all. Count in the database. The first two-factor
+  sign-in counted wrong codes in the session; keeping one cookie made the count
+  read zero forever, and the only test of it was a browser that politely sent
+  back whatever it was last given.
+- **Turbo Drive discards a 200 response to a form submission**, which is why
+  the two-factor setup and new-codes forms carry `data-turbo="false"`. They
+  *render* the recovery codes from the POST rather than redirecting, so ten
+  live codes never ride in a flash, a cookie or a URL — and with Turbo in the
+  way the submit button simply did nothing, with no error anywhere. The device
+  consent form in `docs/api-v1.md` opts out for a related reason.
 - **Lexxy's stylesheet is unlayered, and unlayered CSS beats every cascade
   layer** however specific the layered selector is. Overrides for it therefore
   sit outside `@layer components` in `app/assets/tailwind/application.css`;

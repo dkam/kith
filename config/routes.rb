@@ -2,6 +2,13 @@ Rails.application.routes.draw do
   root "feed#show"
 
   resource :session, only: %i[ new create destroy ]
+
+  # The second step of signing in, for a member who holds an authenticator. It
+  # is not nested under the session because there is no session yet: a correct
+  # password leaves a five-minute pending token in the Rails session, and this
+  # page is the only thing that reads it.
+  get  "session/two_factor", to: "two_factor_sessions#new", as: :two_factor_session
+  post "session/two_factor", to: "two_factor_sessions#create"
   resources :passwords, param: :token, only: %i[ new create edit update ]
 
   # The first member can't be invited, so while the instance is empty the
@@ -25,9 +32,22 @@ Rails.application.routes.draw do
     resource :life_log, only: :show, controller: "life_log" do
       resources :keys, only: %i[ create destroy ], controller: "location_keys"
     end
+
+    # Importing a Strava export: /settings/strava. See StravaImport.
+    resource :strava_import, only: %i[ show create ], path: "strava", controller: "strava_imports"
   end
 
   delete "settings/avatar", to: "settings#destroy_avatar", as: :settings_avatar
+
+  # Two-step sign-in, from the member's own settings. One page that either
+  # offers to turn it on or offers to turn it off, and a second route for
+  # replacing the recovery codes. Every one of them is `no-store`: the QR code
+  # is the secret, and the codes are shown exactly once.
+  get    "settings/two_factor", to: "two_factors#new", as: :settings_two_factor
+  post   "settings/two_factor", to: "two_factors#create"
+  delete "settings/two_factor", to: "two_factors#destroy"
+  post   "settings/two_factor/recovery_codes", to: "two_factors#recovery_codes",
+    as: :settings_two_factor_recovery_codes
 
   resources :posts, except: :index do
     # Publishing is its own verb: a draft goes out from its permalink as well
@@ -64,6 +84,12 @@ Rails.application.routes.draw do
   # template Lexxy fills in wants a filename on the end; nothing reads it.
   get "media/pending/:signed_id(/:filename)", to: "media#pending", as: :pending_media, format: false,
     constraints: { signed_id: %r{[^/]+}, filename: %r{[^/]+} }
+
+  # Active Storage's own direct upload asks nobody for a session, so ours is
+  # drawn at its path, ahead of it, and every direct-upload field, which
+  # points at `rails_direct_uploads_url`, reaches ours. See
+  # DirectUploadsController.
+  post "#{ActiveStorage.routes_prefix}/direct_uploads", to: "direct_uploads#create", as: nil
 
   # Profiles read as handles: /@alice
   get "@:handle", to: "profiles#show", as: :profile, constraints: { handle: /[A-Za-z0-9_]{2,32}/ }

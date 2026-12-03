@@ -1,0 +1,59 @@
+<% content_for :title, "Two-step sign-in" %>
+
+<h1 class="font-serif text-2xl font-semibold">Two-step sign-in</h1>
+<p class="mt-2 max-w-prose text-sm text-quiet">
+  On since <%= l current_member.otp_enabled_at.to_date, format: :long %>.
+  Signing in asks for a code from your authenticator app as well as your
+  password.
+</p>
+
+<section class="mt-10 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Recovery codes</h2>
+  <p class="mt-2 max-w-prose text-sm text-quiet">
+    <%= pluralize @codes_left, "code" %> left of
+    <%= RecoveryCode::COUNT %>. Each one signs you in once, for when your phone
+    isn't to hand. Making a new set replaces every code you have now.
+  </p>
+
+  <%# data-turbo=false for the same reason as the setup form: the codes are
+      rendered from this POST, and Turbo discards a 200 form response. %>
+  <%= form_with url: settings_two_factor_recovery_codes_path, data: { turbo: false },
+        class: "mt-6 max-w-sm space-y-5" do |form| %>
+    <div>
+      <%= form.label :otp_code, "Code from your app", class: "label" %>
+      <%= form.text_field :otp_code, required: true, autocomplete: "one-time-code",
+            inputmode: "numeric", maxlength: 7, class: "field font-mono tracking-widest" %>
+    </div>
+
+    <%= form.submit "Make new recovery codes", class: "btn-quiet" %>
+  <% end %>
+</section>
+
+<section class="mt-10 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Turn it off</h2>
+  <p class="mt-2 max-w-prose text-sm text-quiet">
+    Your password alone will sign you in again, and your recovery codes are
+    thrown away. We ask for both your password and a code, so that neither an
+    unlocked browser nor a stolen phone is enough on its own.
+  </p>
+
+  <%= form_with url: settings_two_factor_path, method: :delete, class: "mt-6 max-w-sm space-y-5" do |form| %>
+    <div>
+      <%= form.label :password, "Your password", class: "label" %>
+      <%= form.password_field :password, required: true, autocomplete: "current-password",
+            maxlength: 72, class: "field" %>
+    </div>
+
+    <div>
+      <%= form.label :otp_code, "Code from your app", class: "label" %>
+      <%= form.text_field :otp_code, required: true, autocomplete: "one-time-code",
+            inputmode: "numeric", maxlength: 7, class: "field font-mono tracking-widest" %>
+    </div>
+
+    <%= form.submit "Turn off two-step sign-in", class: "btn-quiet" %>
+  <% end %>
+</section>
+
+<p class="mt-10 border-t border-rule pt-6 text-sm text-quiet">
+  <%= link_to "Back to settings", settings_path, class: "btn-plain" %>
+</p>

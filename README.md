@@ -13,7 +13,7 @@ federation exists yet.
 
 ## Running it
 
-Needs Ruby 4.0.6, and libvips for image processing:
+Needs Ruby 4.0.10, and libvips for image processing:
 
 ```sh
 brew install vips          # or: apt-get install libvips
