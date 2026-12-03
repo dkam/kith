@@ -88,9 +88,10 @@
         wrong password redirects back to this same page, so without `replace`
         you collect a sign-in screen per attempt; and after signing out, the
         back button must not return to the feed of whoever was just using this
-        phone. %>
+        phone. The code page after a password is part of signing in, for the
+        same two reasons: a wrong code redirects back to it too. %>
     {
-      "patterns": ["/session/new$", "/passwords", "/join/", "/setup$"],
+      "patterns": ["/session/new$", "/session/two_factor$", "/passwords", "/join/", "/setup$"],
       "properties": {
         "presentation": "replace",
         "uri": "hotwire://fragment/web",
