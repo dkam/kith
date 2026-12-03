@@ -10,7 +10,7 @@ class LocationKeyTest < ActiveSupport::TestCase
   end
 
   test "authenticate finds the key, and so the member, behind a key" do
-    assert_equal members(:alice), LocationKey.authenticate("alices_phone-key").member
+    assert_equal members(:fiona), LocationKey.authenticate("fionas_phone-key").member
   end
 
   test "authenticate refuses a blank or unknown key" do
@@ -20,24 +20,24 @@ class LocationKeyTest < ActiveSupport::TestCase
   end
 
   test "a key unused for 180 days has expired, and is deleted when it is next presented" do
-    key = location_keys(:alices_phone)
+    key = location_keys(:fionas_phone)
     key.update_columns(created_at: 200.days.ago, last_used_at: 181.days.ago)
 
-    assert_nil LocationKey.authenticate("alices_phone-key")
+    assert_nil LocationKey.authenticate("fionas_phone-key")
     assert_not LocationKey.exists?(key.id)
   end
 
   test "using a key keeps it alive" do
-    key = location_keys(:alices_phone)
+    key = location_keys(:fionas_phone)
     key.update_columns(created_at: 200.days.ago, last_used_at: 179.days.ago)
 
-    assert_equal key, LocationKey.authenticate("alices_phone-key")
+    assert_equal key, LocationKey.authenticate("fionas_phone-key")
   end
 
   test "a key that has never been used ages from when it was made" do
-    location_keys(:alices_phone).update_columns(created_at: 181.days.ago, last_used_at: nil)
+    location_keys(:fionas_phone).update_columns(created_at: 181.days.ago, last_used_at: nil)
 
-    assert_nil LocationKey.authenticate("alices_phone-key")
+    assert_nil LocationKey.authenticate("fionas_phone-key")
   end
 
   test "a key has a name" do

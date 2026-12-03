@@ -13,7 +13,7 @@ class LifeLogLoggingTest < ActionDispatch::IntegrationTest
   LON = 98.765437
   TST = 1_761_555_555
   WHEN = Time.at(TST).utc.iso8601
-  KEY = "alices_phone-key"
+  KEY = "fionas_phone-key"
 
   SENTINELS = [
     LAT.to_s, LON.to_s, TST.to_s, WHEN,

@@ -78,13 +78,6 @@ class ProductionTest < ActiveSupport::TestCase
     refute_match(/authentication/, settings, "no user name is not a user name of \"\"")
   end
 
-  test "the life log is never open without two-factor sign-in" do
-    # Development and test stand in for two-factor sign-in until #8 lands, so
-    # the life log can be built. A production boot that inherited the stand-in
-    # would open everybody's whereabouts to their password alone.
-    assert_equal "false", boot("print Rails.application.config.x.life_log_without_two_factor == true", KITH_HOST: HOST)
-  end
-
   private
     # Every name production reads, so that a variable set in the shell this
     # suite was started from cannot answer for one the test meant to leave out.

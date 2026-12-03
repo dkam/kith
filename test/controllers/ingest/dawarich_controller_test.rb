@@ -4,7 +4,7 @@ require "test_helper"
 # (github.com/Freika/dawarich, app/controllers/api/v1/), with every location
 # taken out of them.
 class Ingest::DawarichControllerTest < ActionDispatch::IntegrationTest
-  KEY = "alices_phone-key"
+  KEY = "fionas_phone-key"
 
   POINTS = {
     locations: [ {
@@ -38,8 +38,8 @@ class Ingest::DawarichControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     user = response.parsed_body["user"]
-    assert_equal location_keys(:alices_phone).id, user["id"]
-    assert_equal members(:alice).email_address, user["email"]
+    assert_equal location_keys(:fionas_phone).id, user["id"]
+    assert_equal members(:fiona).email_address, user["email"]
     assert_equal({ "reverse_geocoding" => false, "family" => false, "achievements" => false },
       response.parsed_body["features"])
   end
@@ -57,7 +57,7 @@ class Ingest::DawarichControllerTest < ActionDispatch::IntegrationTest
     get "/dawarich/api/v1/users/me", headers: bearer
     assert_response :success
 
-    get "/dawarich/api/v1/users/me", headers: { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials("alice", KEY) }
+    get "/dawarich/api/v1/users/me", headers: { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials("fiona", KEY) }
     assert_response :success
 
     get "/dawarich/api/v1/users/me", params: { api_key: KEY }
@@ -75,33 +75,35 @@ class Ingest::DawarichControllerTest < ActionDispatch::IntegrationTest
     get "/dawarich/api/v1/users/me", headers: bearer("bobs_phone-key")
     assert_response :unauthorized
 
-    location_keys(:alices_phone).update_columns(created_at: 1.year.ago, last_used_at: 181.days.ago)
+    location_keys(:fionas_phone).update_columns(created_at: 1.year.ago, last_used_at: 181.days.ago)
     post "/dawarich/api/v1/points", params: POINTS.to_json, headers: bearer.merge(json)
     assert_response :unauthorized
   end
 
-  test "a good key gets 401 too when the life log is not open to its member" do
-    without_two_factor_bypass do
-      get "/dawarich/api/v1/users/me", headers: bearer
-      assert_response :unauthorized
+  # The key outlives the second factor it was made behind: turning 2FA off
+  # closes the life log, and the key stops working with it.
+  test "a good key gets 401 too when its member has turned two-factor sign-in off" do
+    members(:fiona).disable_two_factor!
 
-      post "/dawarich/api/v1/points", params: POINTS.to_json, headers: bearer.merge(json)
-      assert_response :unauthorized
-    end
+    get "/dawarich/api/v1/users/me", headers: bearer
+    assert_response :unauthorized
+
+    post "/dawarich/api/v1/points", params: POINTS.to_json, headers: bearer.merge(json)
+    assert_response :unauthorized
   end
 
   test "using a key records that it was used" do
-    assert_nil location_keys(:alices_phone).last_used_at
+    assert_nil location_keys(:fionas_phone).last_used_at
 
     get "/dawarich/api/v1/users/me", headers: bearer
 
-    assert_not_nil location_keys(:alices_phone).reload.last_used_at
+    assert_not_nil location_keys(:fionas_phone).reload.last_used_at
   end
 
   # --- Nothing else opens these, and these open nothing else -------------------
 
   test "a signed-in browser session does not open them" do
-    sign_in_as members(:alice)
+    sign_in_as members(:fiona)
 
     get "/dawarich/api/v1/users/me"
 

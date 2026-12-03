@@ -1,9 +1,9 @@
 # Only digests are stored. The tests present the keys themselves: each is the
 # fixture's name followed by "-key".
-alices_phone:
-  member: alice
-  name: Alice's phone
-  token_digest: <%= Digest::SHA256.hexdigest("alices_phone-key") %>
+fionas_phone:
+  member: fiona
+  name: Fiona's phone
+  token_digest: <%= Digest::SHA256.hexdigest("fionas_phone-key") %>
 
 bobs_phone:
   member: bob

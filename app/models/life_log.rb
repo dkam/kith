@@ -12,14 +12,13 @@ class LifeLog
     # Only when the points can be encrypted, because they are never stored
     # otherwise. And only behind two-factor sign-in, because a password alone
     # is too little to stand between somebody and a record of everywhere a
-    # member has been. Two-factor sign-in is #8, and until it lands
-    # config.x.life_log_without_two_factor stands in for it, in development and
-    # test only — #8 replaces it with member.two_factor?.
+    # member has been. Asked every time, so turning 2FA off closes the life
+    # log at once, and the location keys made behind it stop working.
     def open_to?(member)
       return false if member.nil?
       return false unless encryption_configured?
 
-      Rails.application.config.x.life_log_without_two_factor == true
+      member.two_factor?
     end
 
     private
