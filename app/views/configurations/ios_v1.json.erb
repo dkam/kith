@@ -60,10 +60,11 @@
     },
 
     <%# A photograph in a post links to its full-size variant with
-        target="_blank". Left to the system browser that opens in Safari,
-        which has its own cookie jar and therefore no session — so a member
-        tapping a friend's photo would get the same 404 a stranger gets. This
-        keeps it inside the app. %>
+        target="_blank". The library already keeps that inside the app — a
+        new-window link to the same host is routed through the navigator
+        rather than handed to the system browser — so this rule is about
+        manners rather than safety: a photograph is something you glance at
+        and dismiss, not somewhere you navigate to. %>
     {
       "patterns": ["/media/"],
       "properties": {
@@ -88,8 +89,11 @@
       }
     },
 
-    <%# turbo-rails' three native responses. Declared rather than assumed to
-        be defaults; harmless if they already are. %>
+    <%# turbo-rails' three native responses. On iOS these are already
+        defaults — hotwire-native-ios 1.3.0 appends
+        PathRule.defaultServerRoutes after every load — so here they are
+        redundant. They stay because Android's library has not been read for
+        the same thing, and the two platforms' patterns are kept identical. %>
     {
       "patterns": ["/recede_historical_location"],
       "properties": { "presentation": "pop" }

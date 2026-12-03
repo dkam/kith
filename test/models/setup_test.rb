@@ -52,6 +52,24 @@ class SetupTest < ActiveSupport::TestCase
     assert_empty announced.string
   end
 
+  # db:prepare boots the app before it migrates, so the boot that announces can
+  # be looking at a schema older than the models. Member read against it may
+  # raise anything — a missing enum column raises a bare RuntimeError — and a
+  # crash there stops the migration that would fix it. Forgetting the newest
+  # migration, inside this test's transaction, is a real pending migration
+  # rather than a stubbed one.
+  test "nothing is announced, and nothing is asked, while a migration is pending" do
+    empty_the_instance
+    pool = Member.connection_pool
+    pool.schema_migration.delete_version(pool.migration_context.current_version.to_s)
+    assert pool.migration_context.needs_migration?
+
+    announced = StringIO.new
+    Setup.announce(announced)
+
+    assert_empty announced.string
+  end
+
   private
     def empty_the_instance
       Member.destroy_all

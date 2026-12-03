@@ -1,22 +1,23 @@
 module HotwireNativeTestHelper
-  # The hostile one, on purpose. A WKWebView's own user agent carries no
-  # `Version/` token, so the suffix Hotwire Native appends is what `useragent`
-  # reads as the Safari version — and this shape parses as Safari 1.0, which is
-  # every screen in the app turning into a 406. Testing with a friendlier string
-  # would test a failure we do not have.
+  # What Hotwire Native 1.3 actually sends. The suffix is built by
+  # `UserAgent.build` in the iOS library and handed to WKWebView as
+  # `applicationNameForUserAgent`, so it lands after the platform token and
+  # leaves Safari's own version where `useragent` expects it. This one is not
+  # in danger from `allow_browser`; it is here so the test says so.
   IOS_USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " \
-    "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 " \
-    "Hotwire Native iOS; Turbo Native iOS; bundle/1.0; version/1.0".freeze
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Kith/1.0.0 Hotwire Native iOS; " \
+    "Turbo Native iOS; bridge-components: []".freeze
 
-  # An Android phone whose System WebView has not been updated in three years.
-  # Chrome 108 is below `:modern`, so this one is blocked for a real reason —
-  # which is exactly why the app has to be exempt from the question.
+  # This one is. An Android WebView reports the version of the System WebView
+  # component, which stops updating on an abandoned phone — a perfectly working
+  # Android 11 handset says Chrome 108, which is below `:modern`. Without the
+  # exemption this is a 406 on every screen of the app.
   ANDROID_USER_AGENT = "Mozilla/5.0 (Linux; Android 11; SM-A105F) " \
     "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/108.0.5359.128 " \
     "Mobile Safari/537.36 Hotwire Native Android".freeze
 
-  # The same stale WebView without the app around it: still a browser, still
-  # turned away.
+  # The same stale WebView with no app around it: still a browser, still turned
+  # away. This is what stops the exemption becoming a hole.
   STALE_BROWSER_USER_AGENT = ANDROID_USER_AGENT.sub(" Hotwire Native Android", "").freeze
 
   def native_headers(user_agent = IOS_USER_AGENT)

@@ -885,6 +885,13 @@ above, and `docs/phase-two.md` for what is designed but not yet built.
 - **Selenium clicks by coordinate.** `ApplicationSystemTestCase#visit` waits for
   the stylesheet to apply before returning, because a late layout shift makes
   clicks miss.
+- **Capybara 3.40 clears Chrome for the origin `*`, which Chrome 158 refuses**,
+  and every system test then errors at teardown with *"\* is not a valid
+  URL"* — after its own assertions have passed. `ApplicationSystemTestCase`
+  swaps `*` for the app's origin rather than swallowing the error, because that
+  call is the only thing clearing one test's session cookie before the next;
+  `TestIsolationTest` fails if it ever stops doing so. Delete the patch once a
+  Capybara release stops sending `*`.
 - **Only ever run one test process against `storage/test.sqlite3` at a time.**
   A second one produces `SQLite3::BusyException` that surfaces as unrelated,
   baffling failures five seconds later.
