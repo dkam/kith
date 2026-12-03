@@ -56,6 +56,7 @@ class ConfigurationsControllerTest < ActionDispatch::IntegrationTest
       settings_path => "modal",
       invites_path => "modal",
       new_session_path => "replace",
+      two_factor_session_path => "replace",
       media_path("signed", "full") => "modal"
     }.each do |path, expectation|
       rule = matching_rule("ios_v1", path)

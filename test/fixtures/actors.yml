@@ -38,3 +38,13 @@ erin:
   handle: erin
   display_name: Erin Vasquez
   discoverable: internet
+
+# Holds a second factor, which alice and the rest deliberately do not: almost
+# every test signs in without one, and exactly one fixture proves the other
+# path. The life log wants this member too — it is only open to members with
+# 2FA on.
+fiona:
+  type: LocalActor
+  handle: fiona
+  display_name: Fiona Alcott
+  discoverable: connections_only

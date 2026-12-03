@@ -5,10 +5,18 @@ class SessionsController < ApplicationController
   def new
   end
 
+  # A correct password is the whole of signing in for most members, and half of
+  # it for a member who holds an authenticator. The half case creates no
+  # Session: see start_two_factor_for.
   def create
     if member = Member.authenticate_by(params.permit(:email_address, :password))
-      start_new_session_for member
-      redirect_to after_authentication_url
+      if member.two_factor?
+        start_two_factor_for member
+        redirect_to two_factor_session_path
+      else
+        start_new_session_for member
+        redirect_to after_authentication_url
+      end
     else
       redirect_to new_session_path, alert: "Try another email address or password."
     end

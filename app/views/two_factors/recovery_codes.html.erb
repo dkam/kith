@@ -1,0 +1,26 @@
+<% content_for :title, "Your recovery codes" %>
+
+<h1 class="font-serif text-2xl font-semibold">Your recovery codes</h1>
+<p class="mt-2 max-w-prose text-sm text-quiet">
+  <strong class="font-medium text-ink">This is the only time these are shown.</strong>
+  Kith keeps nothing but a fingerprint of each one, so nobody — including
+  whoever runs this instance — can read them back to you. Print them, or put
+  them wherever you keep your passwords.
+</p>
+
+<ul class="mt-8 grid max-w-md grid-cols-2 gap-x-8 gap-y-2 border-y border-rule py-6 font-mono text-sm text-ink">
+  <% @recovery_codes.each do |code| %>
+    <li><%= RecoveryCode.readable(code) %></li>
+  <% end %>
+</ul>
+
+<p class="mt-6 max-w-prose text-sm text-quiet">
+  Each code signs you in once, instead of a code from your app. When they run
+  low, make a new set from this page — and if they ever all go, ask whoever runs
+  this instance to turn two-step sign-in off for you.
+</p>
+
+<div class="mt-8 flex items-center gap-5 border-t border-rule pt-6">
+  <%= link_to "I've saved them", settings_path, class: "btn" %>
+  <%= link_to "Two-step sign-in", settings_two_factor_path, class: "btn-plain" %>
+</div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_27_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -157,6 +157,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000200) do
     t.string "email_address", null: false
     t.integer "invite_allowance", default: 5, null: false
     t.integer "inviter_member_id"
+    t.datetime "otp_enabled_at"
+    t.integer "otp_failed_attempts", default: 0, null: false
+    t.integer "otp_last_step"
+    t.string "otp_secret"
     t.string "password_digest", null: false
     t.integer "role", default: 0, null: false
     t.string "time_zone"
@@ -200,6 +204,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000200) do
     t.index ["actor_id"], name: "index_posts_on_actor_id"
     t.index ["published_at"], name: "index_posts_on_published_at"
     t.index ["uri"], name: "index_posts_on_uri", unique: true
+  end
+
+  create_table "recovery_codes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "digest", null: false
+    t.integer "member_id", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.index ["member_id", "digest"], name: "index_recovery_codes_on_member_id_and_digest", unique: true
+    t.index ["member_id"], name: "index_recovery_codes_on_member_id"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -250,6 +264,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000200) do
   add_foreign_key "notifications", "actors"
   add_foreign_key "notifications", "members"
   add_foreign_key "posts", "actors"
+  add_foreign_key "recovery_codes", "members"
   add_foreign_key "sessions", "members"
   add_foreign_key "sources", "members"
   add_foreign_key "strava_imports", "members"

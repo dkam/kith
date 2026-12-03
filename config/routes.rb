@@ -2,6 +2,13 @@ Rails.application.routes.draw do
   root "feed#show"
 
   resource :session, only: %i[ new create destroy ]
+
+  # The second step of signing in, for a member who holds an authenticator. It
+  # is not nested under the session because there is no session yet: a correct
+  # password leaves a five-minute pending token in the Rails session, and this
+  # page is the only thing that reads it.
+  get  "session/two_factor", to: "two_factor_sessions#new", as: :two_factor_session
+  post "session/two_factor", to: "two_factor_sessions#create"
   resources :passwords, param: :token, only: %i[ new create edit update ]
 
   # The first member can't be invited, so while the instance is empty the
@@ -25,6 +32,16 @@ Rails.application.routes.draw do
   end
 
   delete "settings/avatar", to: "settings#destroy_avatar", as: :settings_avatar
+
+  # Two-step sign-in, from the member's own settings. One page that either
+  # offers to turn it on or offers to turn it off, and a second route for
+  # replacing the recovery codes. Every one of them is `no-store`: the QR code
+  # is the secret, and the codes are shown exactly once.
+  get    "settings/two_factor", to: "two_factors#new", as: :settings_two_factor
+  post   "settings/two_factor", to: "two_factors#create"
+  delete "settings/two_factor", to: "two_factors#destroy"
+  post   "settings/two_factor/recovery_codes", to: "two_factors#recovery_codes",
+    as: :settings_two_factor_recovery_codes
 
   resources :posts, except: :index do
     # Publishing is its own verb: a draft goes out from its permalink as well
