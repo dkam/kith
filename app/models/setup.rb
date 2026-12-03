@@ -32,8 +32,15 @@ class Setup
     end
 
     # Printed at boot while the instance is empty. Nothing to say once someone
-    # has joined.
+    # has joined — and nothing to ask while the database is behind the code.
+    # db:prepare boots the app *before* it migrates, and Member read against an
+    # older schema can raise anything at all: an enum whose column a pending
+    # migration adds raises a bare RuntimeError, so the container's entrypoint
+    # would crash before reaching the migration that cures it. The server boots
+    # again once the migrations have run, and says it then.
     def announce(io = $stdout)
+      return if migration_pending?
+
       io.puts banner if open?
     rescue ActiveRecord::ActiveRecordError
       # No database yet — bin/setup is still running, and it will boot again.
@@ -59,6 +66,10 @@ class Setup
 
 
     private
+      def migration_pending?
+        Member.connection_pool.migration_context.needs_migration?
+      end
+
       def normalise(given)
         given.to_s.upcase.gsub(/[^A-Z0-9]/, "")
       end
