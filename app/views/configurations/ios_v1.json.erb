@@ -39,12 +39,16 @@
 
         Pull-to-refresh off is not cosmetic. The body is a contenteditable,
         and a downward drag inside one that reloads the page throws away a
-        draft without a word. %>
+        draft without a word. The swipe that dismisses a sheet is off for
+        the same reason: hotwire-native-ios defaults it to on, and it closes
+        the composer with the draft still in it, unasked. Cancel still
+        closes it. %>
     {
       "patterns": ["/posts/new$", "/posts/[^/]+/edit$"],
       "properties": {
         "context": "modal",
         "modal_style": "large",
+        "modal_dismiss_gesture_enabled": false,
         "pull_to_refresh_enabled": false
       }
     },

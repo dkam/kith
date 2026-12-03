@@ -77,6 +77,17 @@ class ConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "replace_root", matching_rule("android_v1", root_path)["properties"]["presentation"]
   end
 
+  # hotwire-native-ios lets a swipe down dismiss any sheet unless told not to,
+  # and the composer is a sheet with somebody's unsaved words in it.
+  test "on iOS a swipe cannot dismiss the composer and its draft" do
+    [ new_post_path, edit_post_path(posts(:alice_public)) ].each do |path|
+      properties = matching_rule("ios_v1", path)["properties"]
+
+      assert_equal false, properties["modal_dismiss_gesture_enabled"], "#{path} can be swiped away"
+      assert_equal false, properties["pull_to_refresh_enabled"], "#{path} can be pulled to refresh"
+    end
+  end
+
   private
     def configuration(name)
       get hotwire_configuration_url(name)
