@@ -5,14 +5,18 @@ class ApplicationController < ActionController::Base
   # Only allow modern browsers supporting webp images, web push, badges, import
   # maps, CSS nesting, and CSS :has.
   #
-  # The phone apps are exempt, and not as a courtesy. A WKWebView reports no
-  # `Version/` token of its own, so whatever Hotwire Native appends to the user
-  # agent is what `useragent` reads as the Safari version — `…; version/1.0`
-  # parses as Safari 1.0, and every screen in the app becomes
-  # public/406-unsupported-browser.html with no browser chrome to escape from.
-  # An Android device whose System WebView has not updated fails the same way
-  # for a real reason rather than a punctuation one. Either way the app pins its
-  # own WebView floor at build time, and this check has nothing left to add.
+  # The phone apps are exempt, because on Android this check locks people out
+  # of the app entirely. An Android WebView reports the version of the System
+  # WebView component rather than of the phone, and that component stops
+  # updating on an abandoned device — a working Android 11 handset parses as
+  # Chrome 108, which is below `:modern`, so every screen becomes
+  # public/406-unsupported-browser.html inside a window with no browser chrome
+  # to escape from. On iOS it happens not to bite: Hotwire Native's user agent
+  # suffix leaves WKWebView's own Safari version intact.
+  #
+  # Which is the shape of the argument anyway. Each app pins its own WebView
+  # floor at build time, and a check written for browsers has nothing to add to
+  # a client that is not one.
   #
   # It has to be `unless:` rather than a skip: `allow_browser` registers an
   # anonymous lambda, so `skip_before_action` has nothing to name.
