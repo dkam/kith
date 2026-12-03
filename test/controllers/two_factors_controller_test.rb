@@ -37,6 +37,40 @@ class TwoFactorsControllerTest < ActionDispatch::IntegrationTest
     assert_equal first, session[:pending_otp_secret]
   end
 
+  # A secret begun and abandoned must not be waiting for the next person on
+  # this browser: if the first one scanned it, they would hold the second
+  # one's factor.
+  test "signing out takes an unconfirmed secret with it" do
+    sign_in_as members(:alice)
+    get settings_two_factor_url
+    abandoned = session[:pending_otp_secret]
+
+    delete session_url
+    assert_nil session[:pending_otp_secret]
+
+    sign_in_as members(:bob)
+    get settings_two_factor_url
+    assert_not_equal abandoned, session[:pending_otp_secret]
+  end
+
+  # A session can end without a sign-out here — a password reset, or 2FA
+  # turned on from another device — so the secret is tied to its member too.
+  test "a secret minted for one member is never shown to, or confirmed by, another" do
+    sign_in_as members(:alice)
+    get settings_two_factor_url
+    abandoned = session[:pending_otp_secret]
+    members(:alice).sessions.destroy_all
+
+    sign_in_as members(:bob)
+    post settings_two_factor_url, params: { otp_code: Totp.new(abandoned).at(Time.current) }
+    assert_response :unprocessable_content
+    assert_not members(:bob).reload.two_factor?
+
+    get settings_two_factor_url
+    assert_not_equal abandoned, session[:pending_otp_secret]
+    assert_not_includes response.body, abandoned
+  end
+
   test "a code confirms it, and the recovery codes are shown once" do
     alice = members(:alice)
     sign_in_as alice

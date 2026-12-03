@@ -95,9 +95,13 @@ module Authentication
       end
     end
 
+    # The Rails session goes too. It belongs to the browser rather than to the
+    # member, so whatever was left in it — a half-finished authenticator setup,
+    # with its secret — would otherwise be waiting for whoever signs in next.
     def terminate_session
       Current.session.destroy
       Current.session = nil
       cookies.delete(:session_id)
+      reset_session
     end
 end

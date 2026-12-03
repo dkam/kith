@@ -24,7 +24,7 @@ class TwoFactorsController < ApplicationController
   # the secret — otherwise the six digits that turned 2FA on would also open
   # the next session.
   def create
-    secret = session[:pending_otp_secret]
+    secret = shown_otp_secret
     step = secret.present? ? Totp.new(secret).verify(params[:otp_code]) : nil
 
     if step
@@ -32,6 +32,7 @@ class TwoFactorsController < ApplicationController
         secret: secret, step: step, keeping: Current.session
       )
       session.delete(:pending_otp_secret)
+      session.delete(:pending_otp_member_id)
 
       render :recovery_codes
     else
@@ -96,7 +97,23 @@ class TwoFactorsController < ApplicationController
     # Reused across a reload on purpose. Minting a new one each time would
     # hand out a secret the authenticator has not been shown, and the code the
     # member is squinting at would stop confirming anything.
+    #
+    # But only for the member it was minted for. The Rails session belongs to
+    # the browser, not to whoever is signed in on it, and a session can end
+    # without anybody signing out here — a password reset, or 2FA turned on
+    # from another device, ends it from elsewhere. Without the owner beside
+    # it, the next person to sign in on this browser would be shown the same
+    # secret, and whoever abandoned it with the QR code already scanned would
+    # hold their second factor.
     def pending_otp_secret
-      session[:pending_otp_secret] ||= Totp.random_secret
+      shown_otp_secret || begin
+        session[:pending_otp_member_id] = current_member.id
+        session[:pending_otp_secret] = Totp.random_secret
+      end
+    end
+
+    # The secret this member was shown, and never one minted for anybody else.
+    def shown_otp_secret
+      session[:pending_otp_secret] if session[:pending_otp_member_id] == current_member.id
     end
 end
