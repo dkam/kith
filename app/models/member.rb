@@ -86,13 +86,24 @@ class Member < ApplicationRecord
   # True once per code. Accepting one moves `otp_last_step` forward, which is
   # what stops the same six digits being spent twice inside the thirty seconds
   # they are otherwise valid for — see Totp#verify.
+  #
+  # The move is one conditional UPDATE rather than a read and then a write.
+  # Two requests carrying the same code at the same moment both read the old
+  # step, and both would pass a check made in Ruby; only one of them can be
+  # the row that the database moves forward.
   def verify_otp(code)
     return false if otp_secret.blank?
 
     step = Totp.new(otp_secret).verify(code, after_step: otp_last_step)
     return false unless step
 
-    update!(otp_last_step: step)
+    moved = self.class.where(id: id)
+      .where("otp_last_step IS NULL OR otp_last_step < ?", step)
+      .update_all(otp_last_step: step, updated_at: Time.current)
+    return false unless moved == 1
+
+    self[:otp_last_step] = step
+    clear_attribute_changes([ :otp_last_step ])
     true
   end
 

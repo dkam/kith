@@ -32,6 +32,19 @@ class MemberTwoFactorTest < ActiveSupport::TestCase
     assert_not @member.verify_otp(code), "a code must not be spendable twice"
   end
 
+  # Two requests carrying the same code at once: each loaded the member before
+  # either had spent it, so each holds the old step. Only one may win.
+  test "the same code is refused to a second copy that loaded before the first spent it" do
+    code = @totp.at(Time.current)
+    first = Member.find(@member.id)
+    second = Member.find(@member.id)
+
+    assert first.verify_otp(code)
+    assert_not second.verify_otp(code), "two simultaneous requests both spent one code"
+    assert_equal @totp.step_at(Time.current), first.otp_last_step
+    assert_not first.changed?
+  end
+
   test "a wrong code is refused and moves nothing" do
     @member.update!(otp_last_step: 1)
 

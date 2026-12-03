@@ -38,15 +38,15 @@ class RecoveryCode < ApplicationRecord
     # True once per code, and false for everything else — a code belonging to
     # somebody else included, because the lookup is scoped to the member rather
     # than asking the whole table whether the string is a code.
+    #
+    # Finding the code and spending it are one UPDATE, so two requests carrying
+    # the same code at the same moment cannot both find it unused.
     def claim!(member, given)
       code = normalize(given)
       return false unless code.length == LENGTH
 
-      held = member.recovery_codes.unused.find_by(digest: digest_of(code))
-      return false unless held
-
-      held.update!(used_at: Time.current)
-      true
+      member.recovery_codes.unused.where(digest: digest_of(code))
+        .update_all(used_at: Time.current, updated_at: Time.current) == 1
     end
 
     # How a code is shown, and therefore how it comes back: in fours, because
