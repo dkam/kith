@@ -12,8 +12,17 @@ module AttachableMedia
 
   DEFAULT_VARIANT = :feed
 
-  def self.transformation_for(variant)
-    VARIANTS.fetch(variant.to_sym).merge(saver: { strip: true, quality: 82 })
+  # A variant keeps the original's format when every browser can show it, and
+  # is a JPEG when one cannot. An iPhone photo arrives as HEIC, which Safari
+  # shows and Chrome and Firefox do not — and left to Active Storage it became
+  # a PNG, several times a JPEG's size. Not JPEG for everything: vips flattens
+  # a PNG's transparency to black, and a screenshot's text is the thing JPEG
+  # is worst at.
+  def self.transformation_for(variant, content_type:)
+    transformation = VARIANTS.fetch(variant.to_sym).merge(saver: { strip: true, quality: 82 })
+    return transformation if ActiveStorage.web_image_content_types.include?(content_type)
+
+    transformation.merge(format: :jpeg)
   end
 
   def self.variant?(name)

@@ -77,7 +77,7 @@ class StripMetadataJobTest < ActiveJob::TestCase
 
   test "variants carry no EXIF even before the job has run" do
     photo = embed_photo(posts(:alice_followers))
-    variant = photo.variant(AttachableMedia.transformation_for(:feed)).processed
+    variant = photo.variant(AttachableMedia.transformation_for(:feed, content_type: photo.content_type)).processed
 
     assert_empty exif_fields_of(variant)
   end
