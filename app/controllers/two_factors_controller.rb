@@ -10,6 +10,16 @@ class TwoFactorsController < ApplicationController
   before_action :no_store
   before_action :require_encryption_keys
 
+  # Both of these check a code, and turning it off checks the password too, so
+  # each is a place to guess at one or the other — and the person guessing
+  # here already holds a session, which is the case worth worrying about:
+  # somebody else's cookie. Counted per member rather than per address,
+  # because whoever holds a stolen cookie can change their address and cannot
+  # change whose cookie it is.
+  rate_limit to: 10, within: 3.minutes, only: %i[ destroy recovery_codes ],
+    by: -> { current_member.id },
+    with: -> { redirect_to settings_two_factor_path, alert: "Try again later." }
+
   def new
     if current_member.two_factor?
       @codes_left = current_member.recovery_codes.unused.count
