@@ -787,13 +787,40 @@ forges, and each has a pipeline that carries the release out:
   authorization"* — which reads like a build that never happened rather than a
   credential that was never supplied.
 
-So a release is: bump the constant and push `main` to both remotes. GitHub
-builds and moves `:latest`, and the deployment follows on the next
+So a release is: bump the constant and push `main` to both forges. **Nothing
+mirrors one to the other** — a merge on Gitea never reaches GitHub by itself —
+so it is two pushes, from a checkout with both remotes:
+
+```
+git remote add github git@github.com:dkam/kith.git   # once
+git push origin main    # git.booko.info/kith/kith-web, where the PRs live
+git push github main    # github.com/dkam/kith, which builds the image
+```
+
+GitHub builds and moves `:latest`, and the deployment follows on the next
 `docker compose up -d` — `bin/build` is the Gitea mirror, not the thing that
 ships. Pin `image:` to `:vX.Y.Z` if a host should hold still. Both pipelines
 tag the same commit with the same name, so the two forges agree about what
 `vX.Y.Z` is. A pre-release (any version containing a hyphen, e.g. `0.2.0-dev`)
 publishes its own image tag on both, moves no `:latest`, and earns no git tag.
+
+`bin/build` makes a second image from the same commit. To put *the* image on
+Gitea instead — the very bytes that were deployed, both architectures — copy
+GitHub's, then its tag, in that order:
+
+```
+docker buildx imagetools create ghcr.io/dkam/kith:vX.Y.Z \
+  -t git.booko.info/dkam/kith:vX.Y.Z -t git.booko.info/dkam/kith:latest \
+  -t git.booko.info/dkam/kith:<full sha>
+git fetch github tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+That is how v0.3.0 and v0.4.0 reached Gitea.
+
+Don't replace the two pushes with a Gitea push mirror without fixing the tags
+first. A push mirror prunes: it deletes whatever GitHub holds that Gitea does
+not, and GitHub holds the `vX.Y.Z` tag its own build created — its Release
+hangs off it — until someone copies that tag back.
 
 Tagging is not a separate step a human is trusted to remember, because they
 don't: splat's `config/version.rb` once read 1.14.0 while its newest git tag
