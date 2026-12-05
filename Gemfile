@@ -44,7 +44,9 @@ gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "~> 2.3"
-gem "ruby-vips", "~> 2.3"
+# image_processing 2 no longer requires it. Not at boot: a job that never
+# touches an image (CI's importmap audit) runs where libvips is not installed.
+gem "ruby-vips", "~> 2.3", require: false
 
 # Rich text editor for Action Text, built on Lexical [https://lexxy.dev]
 gem "lexxy", "~> 0.9.32"
