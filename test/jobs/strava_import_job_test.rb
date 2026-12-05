@@ -1,8 +1,12 @@
 require "test_helper"
+require "turbo/broadcastable/test_helper"
 require_relative "../test_helpers/strava_export_builder"
 
 class StravaImportJobTest < ActiveJob::TestCase
   include StravaExportBuilder
+  # turbo-rails mixes its broadcast assertions in only once ActionCable has
+  # loaded, so a test process that ran this file first did not have them.
+  include Turbo::Broadcastable::TestHelper
 
   # Makes StravaExport#import raise what a test names, for the failures no
   # export can be built to cause. Inert unless `exploding` is running.
