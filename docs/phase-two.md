@@ -263,6 +263,11 @@ Two smaller consequences of a merged face:
 mechanism for account migration. It would have been needed the first time
 somebody moved servers. It is not speculative machinery.
 
+*Since 2026-12-05:* Kith will not speak ActivityPub, and a move between Kith
+instances is proved by the actor's identity key rather than believed (see
+*Identity keys* in `federation.md`). `actor_links` stays for what it was
+always best at: two accounts somebody *believes* are one person.
+
 ---
 
 ## The kinds — an inventory, not a roadmap
@@ -679,6 +684,12 @@ different coat.
   path at all, and no "create an account if none matches" branch to forget to
   close: association happens **only** from an already-authenticated session, and
   an assertion that matches nothing is a dead end rather than a door.
+
+  *One exception, decided 2026-12-05:* an outside source (Patreon first) may
+  create a **reader**, never a member, on an instance whose owner connected
+  it. A reader reads and comments, and never posts or invites, so the source
+  vouches for an audience rather than for a voice. See *Readers who are not
+  members* in `federation.md`.
 
 - **Match on `(issuer, subject)`, never on email.** `sub` is the only claim an
   issuer promises is both stable and unique within itself. An email address is
