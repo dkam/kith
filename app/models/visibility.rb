@@ -22,8 +22,9 @@ class Visibility
   # says nothing at all: a post nobody has published belongs to its author
   # alone, public or not. It is an intention, not a promise.
   #
-  # Public posts are readable by anyone, including people with no account —
-  # they are the only thing that will ever leave this instance.
+  # Public posts are readable by anyone, including people with no account.
+  # Nothing else leaves this instance except to another Kith, or to a member's
+  # own credential (their MCP endpoint) asking as them.
   #
   # Everything else is readable by its author, and by actors whose follow of
   # the author has been accepted. A pending or rejected follow sees nothing.
