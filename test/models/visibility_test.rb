@@ -269,15 +269,34 @@ class VisibilityTest < ActiveSupport::TestCase
     assert as(:carol).comment?(comments(:carol_on_alice_public))
   end
 
+  # Bob, not Alice: Alice wrote the post these comments are on, and an author
+  # sees every comment on their own post whoever wrote it.
   test "an invisible member's connections see their comments" do
-    Follow.create!(follower_actor: actors(:carol), followed_actor: actors(:alice)).accept!
+    Follow.create!(follower_actor: actors(:bob), followed_actor: actors(:carol)).accept!
+    Follow.create!(follower_actor: actors(:carol), followed_actor: actors(:bob)).accept!
 
-    assert Visibility.new(actors(:alice).reload).comment?(comments(:carol_on_alice_followers))
+    assert Visibility.new(actors(:bob).reload).comment?(comments(:carol_on_alice_followers))
   end
 
   test "following an invisible member one way is not enough" do
-    assert actors(:alice).follows?(actors(:carol))
-    refute as(:alice).comment?(comments(:carol_on_alice_followers))
+    Follow.create!(follower_actor: actors(:bob), followed_actor: actors(:carol)).accept!
+
+    refute Visibility.new(actors(:bob).reload).comment?(comments(:carol_on_alice_followers))
+  end
+
+  test "an author sees every comment on their own post, an invisible stranger's included" do
+    refute actors(:alice).connected_to?(actors(:carol))
+
+    assert as(:alice).comment?(comments(:carol_on_alice_followers))
+    assert as(:alice).comment?(comments(:carol_on_alice_public))
+    assert_includes as(:alice).visible_comments(posts(:alice_public)), comments(:carol_on_alice_public)
+  end
+
+  test "the author's view of a comment does not pass to the author's friends" do
+    assert actors(:bob).connected_to?(actors(:alice))
+
+    refute as(:bob).comment?(comments(:carol_on_alice_public))
+    assert_not_includes as(:bob).visible_comments(posts(:alice_public)), comments(:carol_on_alice_public)
   end
 
   test "visible_comments agrees with comment? for every actor and every comment" do
