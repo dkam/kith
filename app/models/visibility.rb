@@ -89,15 +89,23 @@ class Visibility
   # member's comments are shown only to their connections. Someone who has
   # chosen to be invisible should not be surfaced to strangers by the act of
   # replying to a mutual friend.
+  #
+  # The post's author is not a stranger to anyone commenting on it: whoever
+  # writes under your post has written to you. So the author sees every comment
+  # on their own post, and is told of it. Without that, an invisible member who
+  # follows the author one way wrote into a void, and the notification went
+  # with it.
   def comment?(comment)
     return false if comment.nil?
     return false unless post?(comment.post)
+    return true if authored_by_viewer?(comment.post)
 
     commenter_visible?(comment.actor)
   end
 
   def visible_comments(post)
     return Comment.none unless post?(post)
+    return post.comments if authored_by_viewer?(post)
 
     hidden = hidden_commenter_ids
     hidden.any? ? post.comments.where.not(actor_id: hidden) : post.comments
@@ -136,6 +144,10 @@ class Visibility
   private
     def follow?(follow)
       follow.follower_actor_id == viewer.id || follow.followed_actor_id == viewer.id
+    end
+
+    def authored_by_viewer?(post)
+      !signed_out? && post.actor_id == viewer.id
     end
 
     def commenter_visible?(actor)

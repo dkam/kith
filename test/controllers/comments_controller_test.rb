@@ -136,6 +136,15 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(comments(:carol_on_alice_public))}", false
   end
 
+  test "an author sees an invisible member's reply on their own post" do
+    sign_in_as members(:alice)
+    get post_url(posts(:alice_followers))
+
+    assert_select "##{dom_id(comments(:carol_on_alice_followers))}"
+    assert_select "##{dom_id(comments(:carol_on_alice_followers))} a[href=?]", profile_path("carol"), false,
+      "seeing the reply is not a link to a profile Alice would be 404ed from"
+  end
+
   test "an invisible member sees their own reply" do
     sign_in_as members(:carol)
     get post_url(posts(:alice_public))

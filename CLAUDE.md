@@ -127,7 +127,9 @@ These are design decisions, not suggestions.
 - **Member discoverability is one ladder of four rungs**, widest first:
   `internet` / `members` / `connections_only` / `invisible`, defaulting to
   `connections_only`. An invisible member's comments are shown only to their
-  connections. There is deliberately **no second "profile visibility"
+  connections, and to the author of the post they are on: whoever writes
+  under your post has written to you, and is not hidden from you, or from
+  your notifications. There is deliberately **no second "profile visibility"
   setting**: who can find me and who can read my profile page are the same
   question asked at different distances, and two columns would mean two rules
   to keep in step with a truth table full of holes between them.
