@@ -44,7 +44,10 @@ file is the living version of it: where the two disagree, this one wins, and
 
 Beyond the Rails defaults, only:
 
-- `image_processing` — Active Storage variants, EXIF stripping.
+- `image_processing` — Active Storage variants, EXIF stripping. With it,
+  `ruby-vips`: image_processing 2 stopped requiring the processor itself and
+  expects the app to name it. It was always in the bundle. `mini_magick` is
+  not, because Kith processes with vips alone.
 - `lexxy` — the Action Text editor (approved 2026-09-16, replacing
   `commonmarker` and Markdown storage).
 - `mcp` — the official Ruby MCP SDK, behind each member's read-only agent
