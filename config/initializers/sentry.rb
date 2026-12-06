@@ -32,11 +32,12 @@ if ENV["SENTRY_DSN"].present? && !Rails.env.test?
     # them. Outbound HTTP is the useful half and names nobody.
     config.breadcrumbs_logger = [ :http_logger ]
 
-    # Errors, and nothing else. sentry-rails 7 ships Rails' structured logs by
-    # default, and its ActionController subscriber sends the path of *every*
-    # request — so a healthy GET of /join/<code> would post that invite to
-    # Splat, on a request that did not even fail. Kith wants a record of what
-    # broke, not a copy of its access log somewhere else.
+    # Errors, and nothing else. sentry-rails 7.0 shipped Rails' structured logs
+    # by default, and 7.1 turned them back off: said here anyway, because a
+    # default is not a promise. Its ActionController subscriber sends the path
+    # of *every* request — so a healthy GET of /join/<code> would post that
+    # invite to Splat, on a request that did not even fail. Kith wants a record
+    # of what broke, not a copy of its access log somewhere else.
     config.rails.structured_logging.enabled = false
 
     # Tracing is off unless asked for. Forty people do not generate a
