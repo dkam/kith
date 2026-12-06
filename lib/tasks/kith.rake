@@ -55,10 +55,11 @@ namespace :kith do
 
   desc "How Kith grows: the door, the cap, and everyone's allowance (kith:invites)"
   task invites: :environment do
-    instance = Instance.current
+    # The same door and counts as the admin page, from the same place.
+    census = Instance::Census.new
 
-    puts instance.accepting_members? ? "Open." : instance.closed_because
-    puts "Members:   #{Member.count}#{" of #{instance.member_cap}" if instance.member_cap}"
+    puts census.door
+    puts "Members:   #{census.members_against_cap}"
     puts
 
     Member.includes(:actor).sort_by(&:handle).each do |member|
