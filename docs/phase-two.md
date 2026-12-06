@@ -366,7 +366,8 @@ something in the world; the actor is the one who noted it.
 
 ### A checkin wants a `Place`, and a photo cannot quietly become one
 
-Two notes that only surface once checkins are real.
+Two notes that only surface once checkins are real. Checkins and places are
+designed further in `places.md` (2026-12-06).
 
 **`StripMetadataJob` destroys the GPS in the file**, unconditionally and
 asynchronously, moments after the direct upload lands, and that stays: the
@@ -544,7 +545,7 @@ says where somebody was, a checkin says where they are *now*. Followers-only by
 default even where posts are not, and a delay is worth considering. This is
 also the kind most likely to want to leave the instance one day, to whatever
 public checkin service still exists — which is `leaves_the_instance?` on an
-entry, the same rule posts already obey.
+entry, the same rule posts already obey. See `places.md`.
 
 **Fitness** — **a ride is a GPS track of your house**, so what a reader gets
 depends on who they are. Decided with dkam, 2026-10-26: *the only time to strip
