@@ -15,6 +15,13 @@ do, independently of the release version.
 
 ## Unreleased
 
+### Security and updates
+
+- json 3.2, now that Rails 8.1.4 reads it: the pin that held Kith on 2.x is
+  gone. Puma 8.1, solid_queue 1.7.2, tailwindcss-rails 4.7, rubyzip 3.7, and
+  Bundler 4.1. Every gem is now at its newest release except marcel, which
+  Rails holds at 1.x.
+
 ## 0.4.1 — 2026-12-06
 
 Fixes, and the gem updates that had piled up behind them. Nothing new to set

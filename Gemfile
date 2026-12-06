@@ -29,11 +29,6 @@ gem "solid_queue"
 gem "solid_cable"
 
 # Reduces boot times through caching; required in config/boot.rb
-# json 3.x changes JSON.parse's arity in a way Active Support 8.1 does not yet
-# handle (ActiveSupport::JSON.decode raises ArgumentError). Ruby 4.0 ships 3.x
-# as a default gem, so pin it until Rails catches up.
-gem "json", "~> 2.7"
-
 gem "bootsnap", require: false
 
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
