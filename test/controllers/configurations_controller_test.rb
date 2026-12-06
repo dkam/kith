@@ -66,15 +66,24 @@ class ConfigurationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Every redirect to root means "you are finished, go home", and the two
-  # platforms spell that differently. On Android `clear_all` pops back to the
-  # start destination and keeps it — the location is never visited — and from
-  # the start destination itself it is turned into no navigation at all. A
-  # signed-out launch makes /session/new the start destination, so signing in
-  # did nothing (kith-web#2). `replace_root` clears the stack and puts the new
-  # location at its root, from anywhere.
-  test "going home on Android replaces the root rather than returning to it" do
-    assert_equal "replace_root", matching_rule("android_v1", root_path)["properties"]["presentation"]
+  # Every redirect to root means "you are finished, go home", and on neither
+  # platform does `clear_all` say that. It goes back to whatever is already
+  # at the root and never visits the location it was given.
+  #
+  # On Android it pops to the start destination, and from the start
+  # destination itself it does nothing. A signed-out launch makes
+  # /session/new the start destination, so signing in did nothing
+  # (kith-web#2).
+  #
+  # On iOS it pops to the root and refreshes it. On a cold launch the stack is
+  # empty, so `/` opened on a blank screen (GitHub #27).
+  #
+  # `replace_root` visits the location and makes it the only screen, from
+  # anywhere.
+  test "going home replaces the root rather than returning to it" do
+    PLATFORMS.each do |name|
+      assert_equal "replace_root", matching_rule(name, root_path)["properties"]["presentation"], name
+    end
   end
 
   # hotwire-native-ios lets a swipe down dismiss any sheet unless told not to,

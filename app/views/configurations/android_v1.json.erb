@@ -29,10 +29,10 @@
         one you arrived from and the back button walks you through your own
         history.
 
-        `replace_root`, where iOS says `clear_all`: Android's `clear_all` pops
-        back to the start destination and keeps it, never visiting the
-        location, and from the start destination itself it does nothing at
-        all. A signed-out launch makes /session/new the start destination, so
+        `replace_root`, on both platforms, and not `clear_all`. Android's
+        `clear_all` pops back to the start destination and keeps it, never
+        visiting the location, and from the start destination itself it does
+        nothing at all. A signed-out launch makes /session/new the start destination, so
         `clear_all` here left a member on the sign-in page after signing in
         (kith-web#2). `replace_root` clears the stack and makes this location
         its root, from anywhere. %>
