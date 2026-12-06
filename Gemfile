@@ -46,14 +46,14 @@ gem "image_processing", "~> 2.3"
 gem "ruby-vips", "~> 2.3", require: false
 
 # Rich text editor for Action Text, built on Lexical [https://lexxy.dev]
-gem "lexxy", "~> 0.9.32"
+gem "lexxy", "~> 1.0.1"
 
 # Optional error reporting. Inert unless SENTRY_DSN is set — see ErrorReport,
 # which decides what is allowed to leave the instance in a crash report.
 gem "sentry-rails"
 # The official Ruby MCP SDK, for the per-member endpoint an agent connects to
 # [https://github.com/modelcontextprotocol/ruby-sdk]
-gem "mcp", "~> 1.5"
+gem "mcp", "~> 1.9"
 # Reads a member's Strava account export, entry by entry and without
 # extracting it — see StravaExport [https://github.com/rubyzip/rubyzip]
 gem "rubyzip", "~> 3.6"
