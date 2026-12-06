@@ -5,7 +5,9 @@ with photos, plus a reader for your friends' private blogs".
 
 It will **later** federate with other Kith instances (and read RSS / Mastodon),
 so the schema must not assume everything is local — but **do not build
-federation now**. Leave the seams; don't build the bridge.
+federation now**. Leave the seams; don't build the bridge. How it will
+federate, and what has to be built before it, is designed in
+`docs/federation.md`; that is a design, not a licence to build it.
 
 The brief this was built from is kept verbatim in `docs/foundation.md`. This
 file is the living version of it: where the two disagree, this one wins, and
@@ -29,7 +31,10 @@ file is the living version of it: where the two disagree, this one wins, and
   are things a signed-in member *adds* to an account that already exists — an
   identity provider must never be able to create a member, or invite-only means
   "plus whoever an IdP vouches for". See *"One password, and as many identity
-  providers as you like"* in `docs/phase-two.md`.
+  providers as you like"* in `docs/phase-two.md`. The one designed exception
+  is a *reader*, who reads and comments but never posts or invites, created by
+  an outside source such as Patreon on an instance whose owner connected it
+  (*Readers who are not members* in `docs/federation.md`). Not built.
 - **Two-factor sign-in with an authenticator app (TOTP)**, optional for
   everybody and **required for the life log**. Any member may turn it on from
   their settings; nobody else is made to. The arithmetic is RFC 6238 over
@@ -105,8 +110,9 @@ These are design decisions, not suggestions.
   UI offers a one-tap "follow back", which creates a second, separate edge.
 - **Post audience is fixed at publication and never changes**: `followers`
   (default) or `public`. Circles come later — leave room in the enum.
-  Public posts are the only thing that will ever leave the instance to non-Kith
-  servers. A draft's audience is still the author's to change — the promise is
+  Kith itself sends a followers-only post to no server but another Kith
+  instance. What a member's own credential fetches, their MCP endpoint today,
+  is theirs to answer for: they could have read it on the page. A draft's audience is still the author's to change — the promise is
   made to the reader when the post reaches them, not when it is begun.
 - **A draft is a post with no `published_at`.** There is no status column: the
   timestamp is the whole fact, so nothing can be a draft and published at once,
@@ -275,7 +281,7 @@ Integer primary keys. Don't reach for UUIDs.
   the wrong answers at the code page since the password was last given.
 - **`posts`** — `belongs_to :actor`; `title` (optional), `audience` enum,
   `published_at` (**nullable: NULL is a draft**), `uri` (nullable now; will hold
-  the ActivityPub id), `remote` boolean. The body is **not** a column: `has_rich_text :body` puts it in
+  the post's stable URI when federation needs one, not an ActivityPub id), `remote` boolean. The body is **not** a column: `has_rich_text :body` puts it in
   `action_text_rich_texts`, and the post's photographs hang off that rich text
   as Active Storage embeds, in the places the author put them.
 - **`follows`** — `follower_actor_id`, `followed_actor_id`, `state`,
@@ -493,11 +499,16 @@ Two habits that fall out of it:
   posts — and a shared cache knows nothing about anybody's session. Set it on
   the signed-out branch, never on a page rendered under a session.
 
-A seam left for later: when federation lands, the ActivityPub actor document is
-content-negotiated at the profile's own URL and must resolve for **every** local
-actor, whatever their rung. That is a machine document, not a profile page;
-`discoverable` must not gate it, or remote follow requests cannot address an
-invisible member. Don't build it now.
+A seam left for later: when federation lands, **an `invisible` member answers
+nothing.** WebFinger and the actor document give the same 404 as a handle
+nobody has used, and a follow request sent to them gets the same `202` as one
+sent to nobody. That still works, because a follow request goes to the
+*instance's* endpoint naming the handle and needs no actor document, and an
+invisible member asking to follow someone introduces themselves in the request
+rather than being looked up. (This replaces an earlier seam, under which the
+actor document resolved for every rung: an anonymous lookup that answers is
+the disclosure the 404 rule exists to prevent.) See *Finding someone* in
+`docs/federation.md`. Don't build it now.
 
 ---
 
