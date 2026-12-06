@@ -57,9 +57,6 @@ Beyond the Rails defaults, only:
   `commonmarker` and Markdown storage).
 - `mcp` — the official Ruby MCP SDK, behind each member's read-only agent
   endpoint (approved 2026-09-18).
-- `json` pinned to `~> 2.7` — Ruby 4.0 ships json 3.x as a default gem, and its
-  `JSON.parse` arity change breaks `ActiveSupport::JSON.decode`, which every
-  signed cookie goes through. Remove the pin when Rails supports json 3.
 - `rqrcode` — the QR code on the two-factor setup page (approved 2026-10-27).
   Pulls in `rqrcode_core` and `chunky_png`, both pure Ruby. It draws the SVG
   here, which is the point: the provisioning URI *is* the shared secret, so it
