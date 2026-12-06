@@ -178,24 +178,29 @@ class McpControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "comments come through the same gate as the post page" do
-    text = invoke("post", id: posts(:alice_followers).id)
+    text = invoke("post", id: posts(:alice_followers).id, token: mcp_tokens(:bob))
 
     assert_includes text, comments(:bob_on_alice_followers).body
-    # Carol is invisible and Alice is not connected to her, so her comment is
+    # Carol is invisible and Bob is not connected to her, so her comment is
     # not shown — the same answer the page gives.
     assert_not_includes text, comments(:carol_on_alice_followers).body
+
+    # Alice wrote the post, and an author sees every comment on their own.
+    assert_includes invoke("post", id: posts(:alice_followers).id), comments(:carol_on_alice_followers).body
   end
 
   test "notifications pass the identical check as the feed" do
-    Notification.create!(member: members(:alice), actor: actors(:bob),
-      subject: comments(:bob_on_alice_followers), kind: :new_comment)
-    Notification.create!(member: members(:alice), actor: actors(:carol),
+    # Bob is not the author, so Kith would not send him these; they are made by
+    # hand to hold the gate shut.
+    Notification.create!(member: members(:bob), actor: actors(:alice),
+      subject: comments(:alice_on_alice_followers), kind: :new_comment)
+    Notification.create!(member: members(:bob), actor: actors(:carol),
       subject: comments(:carol_on_alice_followers), kind: :new_comment)
 
-    text = invoke("notifications")
+    text = invoke("notifications", token: mcp_tokens(:bob))
 
-    assert_includes text, "Bob Ndlovu"
-    # Carol is invisible and Alice isn't connected to her, so Carol's comment is
+    assert_includes text, "Alice Brennan"
+    # Carol is invisible and Bob isn't connected to her, so Carol's comment is
     # hidden on the post itself. Announcing it here would be the side channel
     # doing exactly what it is famous for.
     assert_not_includes text, "Carol Iyer"

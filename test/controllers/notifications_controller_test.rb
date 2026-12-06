@@ -35,32 +35,51 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
 
   # --- The side channel -----------------------------------------------------
 
-  test "a notification about something you may no longer see is not shown" do
-    comment = posts(:alice_followers).comments.create!(actor: actors(:bob), body: "Visible for now")
+  test "an author is told of every comment on their own post, an invisible stranger's included" do
+    comment = posts(:alice_public).comments.create!(actor: actors(:carol), body: "From an invisible member")
     notification = members(:alice).notifications.find_by(subject: comment)
-    assert notification
-
-    # Bob becomes invisible and is not connected to Alice any more, so his
-    # comment is no longer hers to see — and neither is the notification.
-    follows(:bob_follows_alice).reject!
-    actors(:bob).update!(discoverable: :invisible)
+    assert notification, "the notification is delivered"
+    assert Visibility.new(actors(:alice)).notification?(notification), "and it is hers to see"
 
     sign_in_as members(:alice)
     get notifications_url
+    assert_select "##{dom_id(notification)}"
 
+    get root_url
+    assert_select "span.bg-accent", true, "and it is counted in the badge"
+  end
+
+  # Kith tells only a post's author about a comment, and an author sees every
+  # comment on their own post. So the tests that need a notification its
+  # member may not see make one by hand, one Kith would not send today: Bob,
+  # told of Carol's comment on Alice's post. A new kind of notification one day
+  # must still pass the gate they hold shut.
+
+  test "a notification about something you may no longer see is not shown" do
+    Follow.create!(follower_actor: actors(:bob), followed_actor: actors(:carol)).accept!
+    Follow.create!(follower_actor: actors(:carol), followed_actor: actors(:bob)).accept!
+    notification = notify_bob_of_carols_comment
+
+    sign_in_as members(:bob)
+    get notifications_url
+    assert_select "##{dom_id(notification)}"
+
+    # Carol is invisible, so when the connection ends her comment is no longer
+    # Bob's to see, and neither is the notification.
+    Follow.find_by!(follower_actor: actors(:carol), followed_actor: actors(:bob)).reject!
+
+    get notifications_url
     assert_select "##{dom_id(notification)}", false
   end
 
   test "notifications apply the identical check as the feed" do
-    comment = posts(:alice_followers).comments.create!(actor: actors(:carol), body: "From an invisible member")
-    notification = members(:alice).notifications.find_by(subject: comment)
-    assert notification, "the notification is delivered"
+    notification = notify_bob_of_carols_comment
 
-    policy = Visibility.new(actors(:alice))
-    refute policy.comment?(comment), "but Alice may not see Carol's comment"
-    refute policy.notification?(notification), "so she may not see the notification either"
+    policy = Visibility.new(actors(:bob))
+    refute policy.comment?(notification.subject), "Bob may not see Carol's comment"
+    refute policy.notification?(notification), "so he may not see the notification either"
 
-    sign_in_as members(:alice)
+    sign_in_as members(:bob)
     get notifications_url
     assert_select "##{dom_id(notification)}", false
   end
@@ -76,13 +95,13 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the unread badge counts only what you can see" do
-    posts(:alice_followers).comments.create!(actor: actors(:carol), body: "Hidden from Alice")
+    notify_bob_of_carols_comment
 
-    sign_in_as members(:alice)
+    sign_in_as members(:bob)
     get root_url
 
     assert_select "#alert", false
-    assert_select "span.bg-accent", false, "an invisible member's reply must not be counted in the badge"
+    assert_select "span.bg-accent", false, "a notification Bob may not see must not be counted in the badge"
   end
 
   test "the unread badge counts what you can see" do
@@ -145,4 +164,10 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     get notifications_url
     assert_redirected_to new_session_url
   end
+
+  private
+    def notify_bob_of_carols_comment
+      Notification.create!(member: members(:bob), actor: actors(:carol),
+        subject: comments(:carol_on_alice_followers), kind: :new_comment)
+    end
 end
