@@ -478,11 +478,20 @@ exact role is a check that forgets everyone above it. Roles live on `members`,
 not `actors`, because only local people have credentials: a remote actor holds
 no rank here, ever.
 
-There is no admin UI. Roles are set from the console, like the setup code:
-`kith:roles` lists them, `kith:role[email,moderator]` changes one. The rake
-task goes around `Authority` deliberately — reading the server's console is
-already the highest credential this instance has, and `Authority` guards what
-members do to *each other* through the app.
+There is no admin UI that changes anything. Roles are set from the console,
+like the setup code: `kith:roles` lists them, `kith:role[email,moderator]`
+changes one. The rake task goes around `Authority` deliberately — reading the
+server's console is already the highest credential this instance has, and
+`Authority` guards what members do to *each other* through the app.
+
+What there is, is `/admin` (`AdminController`): read-only, for anyone who
+`administers?`. It shows who is here and what the instance is carrying — the
+door and the cap, members by rank, open invites, stored files, each database
+file, the job queue — as **counts, never people**, because a page that named
+who joins or posts would be a role widening `Visibility`. A moderator, a member
+and a signed-out visitor get the routing 404, page and all, rather than a
+redirect to sign in. The door, the cap and the member count come from
+`Instance::Census`, which `kith:invites` reads too, so the two cannot disagree.
 
 Two habits that fall out of it:
 

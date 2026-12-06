@@ -22,6 +22,10 @@ Rails.application.routes.draw do
 
   resources :invites, only: %i[ index create destroy ]
 
+  # Read-only, for admins and owners: see AdminController. Changing anything
+  # it shows is still done at the console.
+  get "admin", to: "admin#show", as: :admin
+
   resource :settings, only: %i[ show update ], controller: "settings" do
     # A member's agent endpoints. `update` is the reset button: the old token
     # stops working the moment it returns, which is the point of it.

@@ -15,6 +15,14 @@ do, independently of the release version.
 
 ## Unreleased
 
+### Running it
+
+- Admins and owners have a page, linked from settings as *This instance*,
+  showing who is here and what Kith is carrying: the door and the cap, members
+  by rank, invites not yet used, stored files, each database file's size, and
+  the job queue's ready, scheduled and failed counts. It names nobody, and it
+  changes nothing: the console still does that.
+
 ### Security and updates
 
 - json 3.2, now that Rails 8.1.4 reads it: the pin that held Kith on 2.x is
