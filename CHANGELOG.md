@@ -15,6 +15,55 @@ do, independently of the release version.
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-06
+
+Fixes, and the gem updates that had piled up behind them. Nothing new to set
+up and nothing to migrate.
+
+### Photographs
+
+- A photo taken on an iPhone now shows in every browser. It arrives as HEIC,
+  which only Safari displays, and its sizes were PNGs several times the weight
+  of a JPEG, served labelled as HEIC. A size is now a JPEG whenever the
+  original's format is not one every browser shows, and keeps the original's
+  format when it is, so a screenshot's PNG stays a PNG.
+- A size made from now on may look a touch softer than one made before:
+  image_processing 2 no longer sharpens after resizing. Sizes already made are
+  untouched.
+
+### Comments
+
+- A post's author sees every comment on it and is told of each one. An
+  invisible member's comments were shown only to their connections, and the
+  author was not excepted. So an invisible member who followed someone without
+  being followed back could comment on their public post, and nobody but the
+  commenter would ever see it. Whoever writes under your post has written to
+  you.
+
+### The phone apps
+
+- iOS goes home by replacing the root, as Android has since 0.4.0. With the
+  path configuration loaded before the first visit, the old rule opened the
+  app on a blank screen.
+- A swipe down can no longer dismiss the iOS composer and throw its draft
+  away. Cancel still closes it.
+
+### Security and updates
+
+- image_processing 2.3, for two critical advisories against 1.14: remote code
+  execution when an operation name or a saver option comes from user input.
+  Neither could be reached in Kith, whose sizes are fixed in code, but they
+  are out of the bundle now, and so is mini_magick.
+- Lexxy 1.0, mcp 1.13, sentry-rails 7.3, selenium-webdriver 4.54,
+  solid_cable 4.1, thruster 0.1.28.
+- The image installs its HEIC decoder by name rather than trusting libvips to
+  bring one along: Debian's does today, and Ubuntu 26.04's does not.
+
+### Running it
+
+- The Kamal scaffold is gone, along with the kamal gem and the eight it
+  brought in. It never deployed Kith; `compose.yml` is the deployment.
+
 ## 0.4.0 — 2026-12-03
 
 A member's rides come into Kith, and a member's account can ask for more than a
