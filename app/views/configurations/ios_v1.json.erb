@@ -25,11 +25,19 @@
         deleting a post, marking everything read, signing in. Without this,
         deleting a post from its permalink pushes a second feed on top of the
         one you arrived from and the back gesture walks you through your own
-        history. %>
+        history.
+
+        `replace_root`, as on Android, and not `clear_all`. iOS's `clear_all`
+        dismisses any modal, pops to the root and refreshes it, but it never
+        shows the location it was given. On a cold launch there is no root to
+        pop to, and the app opens on a blank screen. After signing in it would
+        refresh the sign-in page rather than go home. `replace_root` dismisses
+        any modal, visits this location and makes it the only screen on the
+        stack, from anywhere. %>
     {
       "patterns": ["^/$"],
       "properties": {
-        "presentation": "clear_all"
+        "presentation": "replace_root"
       }
     },
 
