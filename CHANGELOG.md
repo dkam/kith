@@ -13,14 +13,18 @@ The MCP server carries its own number, `McpServer::VERSION`, because it is a
 published interface with clients on the other end of it. It moves when its tools
 do, independently of the release version.
 
-## Unreleased
+## 0.4.2 — 2026-12-11
+
+Gem updates only. Nothing to set up and nothing to migrate.
 
 ### Security and updates
 
 - json 3.2, now that Rails 8.1.4 reads it: the pin that held Kith on 2.x is
-  gone. Puma 8.1, solid_queue 1.7.2, tailwindcss-rails 4.7, rubyzip 3.7, and
-  Bundler 4.1. Every gem is now at its newest release except marcel, which
-  Rails holds at 1.x.
+  gone. Puma 8.2, solid_queue 1.7.2, tailwindcss-rails 4.7, rubyzip 3.7,
+  image_processing 2.3.1, mcp 1.13.1, and Bundler 4.1. Every other gem is
+  brought up to date too, except marcel, which Rails holds at 1.x.
+- Puma 8.2 refuses more malformed requests than 8.1 did: one with two `Host`
+  headers, for instance.
 
 ## 0.4.1 — 2026-12-06
 
