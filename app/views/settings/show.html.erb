@@ -174,6 +174,8 @@
   <h2 class="font-serif text-xl font-semibold">Elsewhere</h2>
   <div class="mt-4 flex flex-wrap items-center gap-5">
     <%= link_to "Invites", invites_path, class: "btn-plain" %>
+    <%# Only to someone who may open it: a link to a 404 says the page is there. %>
+    <%= link_to "This instance", admin_path, class: "btn-plain" if authority.administers? %>
     <%= button_to "Sign out", session_path, method: :delete, class: "btn-plain" %>
   </div>
 </section>

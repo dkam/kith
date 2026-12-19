@@ -1,0 +1,86 @@
+<% content_for :title, "This instance" %>
+
+<h1 class="font-serif text-2xl font-semibold">This instance</h1>
+<p class="mt-2 max-w-prose text-sm text-quiet">
+  Who is here, and what Kith is carrying, worked out as this page loaded.
+  Nothing on it changes anything: the door, the cap, allowances and roles are
+  set at the server's console.
+</p>
+
+<%# Counts, never people. A role never widens Visibility, and a page that
+    named who joined when, or who posts what, would be exactly that. %>
+<section class="mt-10 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Who is here</h2>
+
+  <dl class="mt-4 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+    <dt class="text-quiet">Invites</dt>
+    <dd class="text-right text-ink" id="admin_door"><%= @census.door %></dd>
+
+    <dt class="text-quiet">Members</dt>
+    <dd class="text-right tabular-nums text-ink" id="admin_members"><%= @census.members_against_cap %></dd>
+  </dl>
+
+  <p class="micro mt-6">By rank</p>
+  <dl class="mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+    <% @census.members_by_rank.each do |role, count| %>
+      <%# "Members" is already the line above, meaning everybody. %>
+      <dt class="text-quiet"><%= role == "member" ? "Everyone else" : role.humanize.pluralize %></dt>
+      <dd class="text-right tabular-nums text-ink" id="admin_rank_<%= role %>"><%= count %></dd>
+    <% end %>
+  </dl>
+
+  <dl class="mt-6 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+    <dt class="text-quiet">Invites not yet used</dt>
+    <dd class="text-right tabular-nums text-ink" id="admin_open_invites"><%= @census.open_invites %></dd>
+  </dl>
+  <p class="hint">Unclaimed and unexpired. Closing the door, or reaching the cap, stops these too.</p>
+</section>
+
+<section class="mt-12 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">What it's carrying</h2>
+
+  <dl class="mt-4 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+    <dt class="text-quiet">Photographs and uploads</dt>
+    <dd class="text-right tabular-nums text-ink" id="admin_stored"><%= number_to_human_size @footprint.stored_bytes %></dd>
+  </dl>
+
+  <p class="micro mt-6">Databases</p>
+  <dl class="mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+    <% @footprint.databases.each do |database| %>
+      <dt class="text-quiet">
+        <%= { "primary" => "Main", "queue" => "Job queue", "cache" => "Cache", "cable" => "Live updates" }
+              .fetch(database.name, database.name.humanize) %>
+      </dt>
+      <dd class="text-right tabular-nums text-ink" id="admin_database_<%= database.name %>">
+        <%= database.bytes ? number_to_human_size(database.bytes) : "Not found" %>
+      </dd>
+    <% end %>
+  </dl>
+
+  <p class="micro mt-6">Jobs</p>
+  <% if (jobs = @footprint.jobs) %>
+    <dl class="mt-2 grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 font-sans text-sm">
+      <dt class="text-quiet">Ready to run</dt>
+      <dd class="text-right tabular-nums text-ink" id="admin_jobs_ready"><%= jobs.ready %></dd>
+      <dt class="text-quiet">Scheduled</dt>
+      <dd class="text-right tabular-nums text-ink" id="admin_jobs_scheduled"><%= jobs.scheduled %></dd>
+      <dt class="text-quiet">Failed</dt>
+      <dd class="text-right tabular-nums text-ink" id="admin_jobs_failed"><%= jobs.failed %></dd>
+    </dl>
+    <p class="hint">A failed count that keeps growing means something is going wrong, over and over.</p>
+  <% else %>
+    <p class="mt-2 text-sm text-quiet" id="admin_jobs">Jobs here don't go through solid_queue, so there is no queue to count.</p>
+  <% end %>
+</section>
+
+<section class="mt-12 border-t border-rule pt-8">
+  <h2 class="font-serif text-xl font-semibold">Changing any of this</h2>
+  <p class="mt-2 max-w-prose text-sm text-quiet">At the server's console:</p>
+  <ul class="mt-3 space-y-1 font-mono text-xs text-quiet">
+    <li>bin/rails kith:invites</li>
+    <li>bin/rails kith:door[open|closed]</li>
+    <li>bin/rails kith:member_cap[40]</li>
+    <li>bin/rails kith:allowance[email,10]</li>
+    <li>bin/rails kith:role[email,moderator]</li>
+  </ul>
+</section>

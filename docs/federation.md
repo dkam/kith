@@ -561,14 +561,14 @@ create a member"*, and that sentence gains the clause. What follows from it:
   the obvious answer, and it is the other half of the exception, because
   everybody else signs in with a password.
 
-**Proposed: an admin page, read-only (#29).** It shows members by rank, readers,
-outstanding invites, the door and the cap, beside what an operator needs in
-order to decide to close it: photo storage (summed from the blobs), each SQLite
-file's size, and the queue's backlog and failed jobs. Kith keeps no response
-times, and won't grow a metrics system to have them; Sentry's tracing is
-there for that. It is gated on `Authority#administers?`. Changing anything
-stays in the console, so `CLAUDE.md`'s *"there is no admin UI"* becomes
-*"no admin UI that changes anything"*.
+**Built: an admin page, read-only (#29, 2026-12-06).** It shows members by
+rank, outstanding invites, the door and the cap, beside what an operator needs
+in order to decide to close it: stored files (summed from the blobs), each
+SQLite file's size, and the queue's backlog and failed jobs. Kith keeps no
+response times, and won't grow a metrics system to have them; Sentry's tracing
+is there for that. It is gated on `Authority#administers?`. Changing anything
+stays in the console. **Readers become a line on it** when the reader rank
+exists, counted apart from members and not against the cap.
 
 ****The rest of the paid design.**** Kith never
 handles money. A paid audience is filled from an outside source, a
@@ -609,7 +609,7 @@ useful on its own:
 5. Blocking.
 6. Content warnings.
 7. Identity keys generated for every actor, held on the server.
-8. The reader rank, and the read-only admin page (#29).
+8. The reader rank, and ~~the read-only admin page~~ (#29).
 
 After that, and only once the decisions marked **Open** above are made:
 `Visibility` with a remote viewer, push-and-reconcile deletion, stable URIs,
