@@ -79,11 +79,12 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          # Written to VERSION in the image and read at boot by
+          # GIT_SHA is written to VERSION in the image and read at boot by
           # config/initializers/revision.rb, so a running container can say
-          # which commit it is.
+          # which commit it is. Both are labels on the image too (Dockerfile).
           build-args: |
             GIT_SHA=${{ github.sha }}
+            VERSION=${{ needs.prepare.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
