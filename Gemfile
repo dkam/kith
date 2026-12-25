@@ -51,7 +51,7 @@ gem "sentry-rails"
 gem "mcp", "~> 1.9"
 # Reads a member's Strava account export, entry by entry and without
 # extracting it — see StravaExport [https://github.com/rubyzip/rubyzip]
-gem "rubyzip", "~> 3.6"
+gem "rubyzip", "~> 3.9"
 
 # The QR code on the two-factor setup page. Pure Ruby, and it draws the SVG
 # itself — the secret is never handed to anybody else's server to render.
